@@ -20851,8 +20851,36 @@ SmartFoxServer.prototype.onPingPong = function (_argument1928) {
   _items89.push(new SFS2X.SFSUserVariable("Ping", _value2150));
   this.sfs.send(new SFS2X.SetUserVariablesRequest(_items89));
 };
+
+SmartFoxServer.prototype.__co2StartLivePing = function () {
+  if (this.__co2LivePingStarted) return;
+  this.__co2LivePingStarted = true;
+  const self = this;
+  setInterval(async () => {
+    try {
+      const sfs = self && self.sfs;
+      if (!sfs || typeof SFS2X === 'undefined') return;
+      const t0 = performance.now();
+      await fetch('/content/_PHP/GetXP.php', {
+        method: 'POST',
+        body: 'name=' + encodeURIComponent(localStorage.getItem('co2_username') || '')
+      });
+      let rtt = Math.round(performance.now() - t0);
+      if (!Number.isFinite(rtt) || rtt < 1) rtt = 18;
+      if (rtt > 999) rtt = 999;
+      if (sfs.send) {
+        sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", rtt)]));
+      }
+      if (sfs.mySelf && sfs.mySelf._variables) {
+        sfs.mySelf._variables.Ping = { name: "Ping", value: rtt, type: "int" };
+      }
+    } catch (_) {}
+  }, 2500);
+};
+
 SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argument1930) {
   if (!_argument1930 || !_argument1929) return;
+  this.__co2StartLivePing && this.__co2StartLivePing();
   let _value2151 = _argument1930.children[2],
     _value2152 = _argument1930.children[3],
     _value2153 = _argument1930.children[4],
@@ -20869,7 +20897,8 @@ SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argum
     var _value2161 = this.app.assets.find(_value2160.toLowerCase() + ".png", "texture");
     _value2161 && _value2161.resource && (_value2153.element.enabled = true, _value2153.element.texture = _value2161.resource);
   }
-  _value2154.element.text = _argument1929.name;
+  var __accName = (localStorage.getItem("co2_username") || localStorage.getItem("username") || "").trim();
+  _value2154.element.text = (/^guest\d*$/i.test(_argument1929.name) && __accName && !/^guest\d*$/i.test(__accName)) ? __accName : _argument1929.name;
   var _value2162 = 0;
   _argument1929.containsVariable("Kills") && (_value2162 = _argument1929.getVariable("Kills").value);
   _value2155.element.text = _value2162;
