@@ -15,7 +15,7 @@ const distance = (a,b) => Math.hypot(...a.Position.map((v,i) => v - b.Position[i
 const stats = () => ({Kills: 0, Deaths: 0, Health: 200, Shooting: false});
 const sounds = new Set(['SingleShot', 'Reload', 'LocalBloodImpact', 'LocalStabBloodImpact',
   'LocalBatBloodImpact', 'WaterSplashLow', 'WaterSplashMedium', 'TeleportSound', 'BouncePlayerSound', 'Lava']);
-const respawnMs = 5000;
+const respawnMs = 1000;
 
 function visualEffect(data) {
   const {cmd} = data;

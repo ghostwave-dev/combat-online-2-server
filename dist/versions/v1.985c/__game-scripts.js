@@ -21330,7 +21330,7 @@ SmartFoxServer.prototype.update = function (_argument1978) {
   }
   if (true !== this.isDisconnected() && true === this.GameRoot.enabled) {
     if (true === CrazyGames_SDK && true === this.waitingDeathTimer) {
-      if (this.deathTimer += _argument1978, this.deathTimer >= 5) {
+      if (this.deathTimer += _argument1978, this.deathTimer >= 1) {
         this.waitingDeathTimer = false;
         this.deathTimer = 0;
         this.lastCountdownSecond = -1;
@@ -21338,7 +21338,7 @@ SmartFoxServer.prototype.update = function (_argument1978) {
         true === this.serverReadyToRespawn && false === this.RespawnButton.enabled && (this.RespawnButton.enabled = true, this.RespawnButtonBg.enabled = true, this.RespawnBg.enabled = true, this.YouDied.element.anchor = new pc.Vec4(0.5, 0.5, 0.5, 0.5), this.YouDied.element.pivot = new pc.Vec2(0.5, 0.5), this.YouDied.setLocalPosition(new pc.Vec3(0, 40, 0)), true === IsMobile && false === IsTablet && this.YouDied.setLocalPosition(new pc.Vec3(this.YouDied.getLocalPosition().x, this.YouDied.getLocalPosition().y + 0, this.YouDied.getLocalPosition().z)), this.YouDiedIcon.enabled = true, this.PauseExitBtn_2.enabled = true, this.PauseExitBtn_2_2.enabled = true, this.GameController.entity.sound.play("Pop"));
       } else {
         false === this.RespawnCountDown.enabled && (this.YouDied.element.anchor = new pc.Vec4(0.5, 1, 0.5, 1), this.YouDied.element.pivot = new pc.Vec2(0.5, 0.5), this.YouDied.setLocalPosition(new pc.Vec3(0, -82, 0)), this.YouDied.enabled = true, this.RespawnIn.enabled = true, this.RespawnCountDown.enabled = true, this.RespawnAndDiedBg.enabled = true);
-        let _value2232 = Math.ceil(Math.max(0, 5 - this.deathTimer));
+        let _value2232 = Math.ceil(Math.max(0, 1 - this.deathTimer));
         this.RespawnCountDown.element.text = _value2232;
         _value2232 !== this.lastCountdownSecond && _value2232 >= 1 && _value2232 <= 5 && (this.GameController.entity.sound.play("Tick"), this.lastCountdownSecond = _value2232);
       }
