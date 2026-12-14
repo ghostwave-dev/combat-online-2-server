@@ -10111,7 +10111,7 @@ FirstPersonMovement.prototype.CheckHealth = function (_argument983) {
   const server = this.SmartFoxServer;
   if (this.dying && !watchingAds && !server.serverReadyToRespawn) {
     this.dyingTime += _argument983;
-    if (this.dyingTime >= 5 && this.health >= 1 && server.InGame()) {
+    if (this.dyingTime >= 1 && this.health >= 1 && server.InGame()) {
       if (CrazyGames_SDK) server.PressRespawn();else server.SpawnPlayer();
     } else if (this.dyingTime >= 12 && server.sfs?.isConnected && server.sfs.lastJoinedRoom) {
       this.dyingTime = 0;
