@@ -586,6 +586,31 @@ function api(arena, method, route, fields, res) {
         }
       })();
     }
+    case 'GetUserInfo.php': {
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const store = await loadAuthStore();
+          const rawName = typeof fields.name === 'string'
+            ? fields.name.trim()
+            : (typeof fields.username === 'string' ? fields.username.trim() : '');
+          const token = typeof fields.token === 'string' ? fields.token.trim() : '';
+          let targetUser = rawName;
+          if (!targetUser && token && store.sessions && store.sessions[token]) {
+            targetUser = store.sessions[token].username || '';
+          }
+          const key = String(targetUser || '').toLowerCase();
+          const foundUser = key && store.users && store.users[key] ? store.users[key].username : (targetUser || 'Player');
+          const st = typeof getCo2UserStats === 'function'
+            ? getCo2UserStats(store, foundUser)
+            : { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
+          return respond(res, 200, ['Login Done', '1', 'player', foundUser, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp].join('|'));
+        } catch (err) {
+          console.error('GetUserInfo.php error:', err.message);
+          return respond(res, 200, 'Login Done|1|player|Player||0|0|0|IT|EU|false|false||0|0|0|0|0|0|0');
+        }
+      })();
+    }
     default:
       return respond(res, 404, 'This service is unavailable on the community server.');
   }
