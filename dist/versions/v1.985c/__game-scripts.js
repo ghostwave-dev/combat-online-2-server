@@ -21690,10 +21690,7 @@ SmartFoxServer.prototype.GetHealth = function () {
       var _value2300 = this.sfs.mySelf.getVariable("Health").value;
       if (200 !== _firstPersonMovement.health && 200 === _value2300) {
         if (true === CrazyGames_SDK) true === this.fastRespawn || false === this.waitingDeathTimer ? (this.fastRespawn = false, this.serverReadyToRespawn = false, this.waitingDeathTimer = false, this.SpawnPlayer()) : true === this.waitingDeathTimer && (this.serverReadyToRespawn = true);else {
-          let _value2301 = function () {
-            this.SpawnPlayer();
-          }.bind(this);
-          this.Menu.script.mainMenu.RequestCommercial(_value2301);
+          this.SpawnPlayer();
         }
       } else 0 !== _firstPersonMovement.health && 0 === _value2300 && false === _player9.enabled && (this.GameManager.vehicleControlled || this.GameManager.vehiclepassengerControlled) && this.GameManager.EnablePlayerController();
       _firstPersonMovement.health = _value2300;
