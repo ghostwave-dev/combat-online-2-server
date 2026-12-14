@@ -554,6 +554,38 @@ function api(arena, method, route, fields, res) {
         }
       })();
     }
+    case 'SearchPlayer.php': {
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const rawQuery = typeof fields.name === 'string'
+            ? fields.name
+            : (typeof fields.search === 'string' ? fields.search : (typeof fields.query === 'string' ? fields.query : ''));
+          const q = rawQuery.trim().toLowerCase();
+          const store = await loadAuthStore();
+          const localMatches = Object.values(store.users || {})
+            .filter(u => u && u.username && (!q || String(u.username).toLowerCase().includes(q)))
+            .map(u => {
+              const st = getCo2UserStats(store, u.username);
+              return [u.username, st.xp, st.kills, st.deaths].join('|');
+            });
+
+          if (typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
+            try {
+              const officialRes = await officialText('SearchPlayer.php', fields);
+              if (officialRes && officialRes.trim()) {
+                return respond(res, 200, officialRes);
+              }
+            } catch (_) {}
+          }
+
+          return respond(res, 200, localMatches.join('\n'));
+        } catch (err) {
+          console.error('SearchPlayer.php error:', err.message);
+          return respond(res, 200, '');
+        }
+      })();
+    }
     default:
       return respond(res, 404, 'This service is unavailable on the community server.');
   }
