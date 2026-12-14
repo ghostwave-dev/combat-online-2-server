@@ -48275,12 +48275,21 @@ window.COMMUNITY_ORIGIN = "";
         pc.http.post('/content/_PHP/Session.php', { token: savedToken }, function (_err, resp) {
           if (typeof resp === 'string' && resp.startsWith('Login Done|')) {
             const parts = resp.split('|');
-            if (window.menu && window.menu.Account) {
-              window.menu.Account.isLogged = true;
-              window.menu.Account.user_id = parts[1];
-              window.menu.Account.user_role = parts[2];
-              window.menu.Account.username = parts[3];
-              if (typeof window.menu.Account.LoadGuestInfo === "function") window.menu.Account.LoadGuestInfo();
+            const acc = window.menu && window.menu.Account;
+            if (acc) {
+              acc.isLogged = true;
+              acc.user_id = parts[1] || acc.user_id;
+              acc.user_role = parts[2] || acc.user_role;
+              acc.username = parts[3] || acc.username;
+              if (acc.UsernameInput && acc.UsernameInput.script && acc.UsernameInput.script.input) {
+                if (acc.UsernameInput.script.input.element) acc.UsernameInput.script.input.element.value = acc.username;
+                else acc.UsernameInput.script.input.value = acc.username;
+              }
+              if (acc.AccountText && acc.AccountText.element) {
+                acc.AccountText.enabled = true;
+                acc.AccountText.element.text = '[color="#ffae00"]ACCOUNT[/color]';
+              }
+              if (typeof acc.LoadProfileInfo === 'function') acc.LoadProfileInfo();
             }
           }
           resolve();
