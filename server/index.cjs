@@ -271,29 +271,66 @@ function getUserStats(store, username) {
   };
 }
 
+
+let co2PgReady = false;
+async function ensureCo2AuthTable() {
+  if (typeof pgPool === 'undefined' || !pgPool || co2PgReady) return;
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS co2_auth_store (
+      id TEXT PRIMARY KEY,
+      payload JSONB NOT NULL,
+      updated_at BIGINT NOT NULL
+    )
+  `);
+  co2PgReady = true;
+}
+
+function normalizeCo2Store(raw) {
+  const payload = raw && raw.record ? raw.record : raw;
+  return {
+    users: payload && typeof payload.users === 'object' && payload.users ? payload.users : {},
+    sessions: payload && typeof payload.sessions === 'object' && payload.sessions ? payload.sessions : {},
+    stats: payload && typeof payload.stats === 'object' && payload.stats ? payload.stats : {}
+  };
+}
+
+function getCo2UserStats(store, username) {
+  const key = String(username || '').toLowerCase();
+  const s = (store.stats && store.stats[key]) || {};
+  return {
+    kills: String(s.kills ?? '0'),
+    deaths: String(s.deaths ?? '0'),
+    xp: String(s.xp ?? '0'),
+    pp: String(s.pp ?? '0'),
+    zp: String(s.zp ?? '0'),
+    sp: String(s.sp ?? '0'),
+    vp: String(s.vp ?? '0')
+  };
+}
+
 async function loadAuthStore() {
-  if (pgPool) {
-    await ensurePgTable();
+  if (typeof pgPool !== 'undefined' && pgPool) {
+    await ensureCo2AuthTable();
     const res = await pgPool.query('SELECT payload FROM co2_auth_store WHERE id = $1', ['main']);
-    if (res.rows.length > 0) return normalizeStore(res.rows[0].payload);
+    if (res.rows.length > 0) return normalizeCo2Store(res.rows[0].payload);
     return { users: {}, sessions: {}, stats: {} };
   }
   const url = process.env.AUTH_STORE_URL;
-  if (!url) return normalizeStore(memoryAuthStore);
+  if (!url) return normalizeCo2Store(memoryAuthStore);
   const headers = process.env.AUTH_STORE_TOKEN
     ? { 'Authorization': 'Bearer ' + process.env.AUTH_STORE_TOKEN, 'X-Master-Key': process.env.AUTH_STORE_TOKEN }
     : {};
   const res = await fetch(url, { headers });
-  if (!res.ok) return normalizeStore(memoryAuthStore);
+  if (!res.ok) return normalizeCo2Store(memoryAuthStore);
   const data = await res.json();
-  return normalizeStore(data);
+  return normalizeCo2Store(data);
 }
 
 async function saveAuthStore(store) {
-  const clean = normalizeStore(store);
+  const clean = normalizeCo2Store(store);
   memoryAuthStore = clean;
-  if (pgPool) {
-    await ensurePgTable();
+  if (typeof pgPool !== 'undefined' && pgPool) {
+    await ensureCo2AuthTable();
     await pgPool.query(
       `INSERT INTO co2_auth_store (id, payload, updated_at)
        VALUES ($1, $2::jsonb, $3)
@@ -496,6 +533,20 @@ function api(arena, method, route, fields, res) {
           const name = typeof fields.name === 'string' ? fields.name.trim() : '';
           const store = await loadAuthStore();
           const st = getUserStats(store, name);
+          return respond(res, 200, ['Login Done', st.xp, st.pp, st.zp, st.sp, st.vp].join('|'));
+        } catch (err) {
+          console.error('GetXP.php error:', err.message);
+          return respond(res, 200, 'Login Done|0|0|0|0|0');
+        }
+      })();
+    }
+    case 'GetXP.php': {
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const name = typeof fields.name === 'string' ? fields.name.trim() : '';
+          const store = await loadAuthStore();
+          const st = getCo2UserStats(store, name);
           return respond(res, 200, ['Login Done', st.xp, st.pp, st.zp, st.sp, st.vp].join('|'));
         } catch (err) {
           console.error('GetXP.php error:', err.message);
