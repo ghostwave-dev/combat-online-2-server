@@ -49523,7 +49523,7 @@ window.COMMUNITY_ORIGIN = "";
   }
   function show(menu, title) {
     return;
-    if (menu.DisableButtons || document.getElementById('community-dialog')) return;
+    if (menu.DisableButtons || true) return;
     menu.entity.sound.play('Button');
     const dialog = text('dialog');
     dialog.id = 'community-dialog';
@@ -49806,7 +49806,7 @@ window.COMMUNITY_ORIGIN = "";
       const root = menu.MainMenuRoot;
       const inMenu = Boolean(root &&
         (typeof root.enabledInHierarchy === 'boolean' ? root.enabledInHierarchy : root.enabled));
-      if (!inMenu || menu.DisableButtons || document.getElementById('community-dialog')) {
+      if (!inMenu || menu.DisableButtons || true) {
         scheduleWelcome(menu,1000);
         return;
       }
