@@ -1,5 +1,6 @@
 ﻿'use strict';
 const crypto = require('node:crypto');
+const { Pool } = require('pg');
 
 const http = require('node:http');
 const https = require('node:https');
@@ -229,24 +230,78 @@ function verifyPassword(password, stored) {
   return keyBuf.length === derived.length && crypto.timingSafeEqual(keyBuf, derived);
 }
 
+
+const pgPool = process.env.DATABASE_URL
+  ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } })
+  : null;
+let pgReady = false;
+
+async function ensurePgTable() {
+  if (!pgPool || pgReady) return;
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS co2_auth_store (
+      id TEXT PRIMARY KEY,
+      payload JSONB NOT NULL,
+      updated_at BIGINT NOT NULL
+    )
+  `);
+  pgReady = true;
+}
+
+function normalizeStore(raw) {
+  const payload = raw && raw.record ? raw.record : raw;
+  return {
+    users: payload && typeof payload.users === 'object' && payload.users ? payload.users : {},
+    sessions: payload && typeof payload.sessions === 'object' && payload.sessions ? payload.sessions : {},
+    stats: payload && typeof payload.stats === 'object' && payload.stats ? payload.stats : {}
+  };
+}
+
+function getUserStats(store, username) {
+  const key = String(username || '').toLowerCase();
+  const s = (store.stats && store.stats[key]) || {};
+  return {
+    kills: String(s.kills ?? '0'),
+    deaths: String(s.deaths ?? '0'),
+    xp: String(s.xp ?? '0'),
+    pp: String(s.pp ?? '0'),
+    zp: String(s.zp ?? '0'),
+    sp: String(s.sp ?? '0'),
+    vp: String(s.vp ?? '0')
+  };
+}
+
 async function loadAuthStore() {
+  if (pgPool) {
+    await ensurePgTable();
+    const res = await pgPool.query('SELECT payload FROM co2_auth_store WHERE id = $1', ['main']);
+    if (res.rows.length > 0) return normalizeStore(res.rows[0].payload);
+    return { users: {}, sessions: {}, stats: {} };
+  }
   const url = process.env.AUTH_STORE_URL;
-  if (!url) return memoryAuthStore;
+  if (!url) return normalizeStore(memoryAuthStore);
   const headers = process.env.AUTH_STORE_TOKEN
     ? { 'Authorization': 'Bearer ' + process.env.AUTH_STORE_TOKEN, 'X-Master-Key': process.env.AUTH_STORE_TOKEN }
     : {};
   const res = await fetch(url, { headers });
-  if (!res.ok) return memoryAuthStore;
+  if (!res.ok) return normalizeStore(memoryAuthStore);
   const data = await res.json();
-  const payload = data && data.record ? data.record : data;
-  return {
-    users: payload && typeof payload.users === 'object' && payload.users ? payload.users : {},
-    sessions: payload && typeof payload.sessions === 'object' && payload.sessions ? payload.sessions : {}
-  };
+  return normalizeStore(data);
 }
 
 async function saveAuthStore(store) {
-  memoryAuthStore = store;
+  const clean = normalizeStore(store);
+  memoryAuthStore = clean;
+  if (pgPool) {
+    await ensurePgTable();
+    await pgPool.query(
+      `INSERT INTO co2_auth_store (id, payload, updated_at)
+       VALUES ($1, $2::jsonb, $3)
+       ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
+      ['main', JSON.stringify(clean), Date.now()]
+    );
+    return;
+  }
   const url = process.env.AUTH_STORE_URL;
   if (!url) return;
   const headers = { 'Content-Type': 'application/json' };
@@ -254,11 +309,12 @@ async function saveAuthStore(store) {
     headers['Authorization'] = 'Bearer ' + process.env.AUTH_STORE_TOKEN;
     headers['X-Master-Key'] = process.env.AUTH_STORE_TOKEN;
   }
-  await fetch(url, { method: 'PUT', headers, body: JSON.stringify(store) });
+  await fetch(url, { method: 'PUT', headers, body: JSON.stringify(clean) });
 }
 
-function buildLoginDone(username, token) {
-  return ['Login Done', '1', 'player', username, '', '0', '0', '0', 'IT', 'EU', 'false', 'false', '', '0', '0', '0', '0', '0', '0', '0', token].join('|');
+function buildLoginDone(username, token, stats) {
+  const st = stats || { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
+  return ['Login Done', '1', 'player', username, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp, token].join('|');
 }
 
 function api(arena, method, route, fields, res) {
@@ -411,7 +467,7 @@ function api(arena, method, route, fields, res) {
           const token = crypto.randomBytes(24).toString('hex');
           store.sessions[token] = { username: user.username, updatedAt: Date.now() };
           await saveAuthStore(store);
-          return respond(res, 200, buildLoginDone(user.username, token));
+          return respond(res, 200, buildLoginDone(user.username, token, getUserStats(store, user.username)));
         } catch (err) {
           console.error('Login.php error:', err.message);
           return respond(res, 500, 'Login error');
@@ -426,10 +482,24 @@ function api(arena, method, route, fields, res) {
           const store = await loadAuthStore();
           const sess = store.sessions[token];
           if (!sess || !sess.username) return respond(res, 200, 'Invalid session');
-          return respond(res, 200, buildLoginDone(sess.username, token));
+          return respond(res, 200, buildLoginDone(sess.username, token, getUserStats(store, sess.username)));
         } catch (err) {
           console.error('Session.php error:', err.message);
           return respond(res, 500, 'Session error');
+        }
+      })();
+    }
+    case 'GetXP.php': {
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const name = typeof fields.name === 'string' ? fields.name.trim() : '';
+          const store = await loadAuthStore();
+          const st = getUserStats(store, name);
+          return respond(res, 200, ['Login Done', st.xp, st.pp, st.zp, st.sp, st.vp].join('|'));
+        } catch (err) {
+          console.error('GetXP.php error:', err.message);
+          return respond(res, 200, 'Login Done|0|0|0|0|0');
         }
       })();
     }
