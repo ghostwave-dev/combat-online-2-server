@@ -49767,6 +49767,8 @@ window.COMMUNITY_ORIGIN = "";
   }
 
   function welcome(menu) {
+    document.getElementById("community-dialog")?.remove();
+    return;
     const remaining = readWelcomeNextAt() - Date.now();
     if (remaining > 0) {
       scheduleWelcome(menu,remaining);
