@@ -591,6 +591,97 @@ function api(arena, method, route, fields, res) {
       return (async () => {
         try {
           const store = await loadAuthStore();
+          const rawId = typeof fields.id === 'string' ? fields.id.trim() : '';
+          const token = typeof fields.token === 'string' ? fields.token.trim() : '';
+          let targetUser = [fields.name, fields.username, fields.user, fields.player, fields.target]
+            .find(v => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
+
+          if (!targetUser && token && store.sessions && store.sessions[token]) {
+            targetUser = store.sessions[token].username || '';
+          }
+
+          if (!targetUser && rawId) {
+            const byIdKey = Object.keys(store.users || {}).find(k => String(store.users[k]?.id || '') === rawId);
+            if (byIdKey) targetUser = store.users[byIdKey].username;
+          }
+
+          if (!targetUser && store.sessions) {
+            const latest = Object.values(store.sessions)
+              .filter(s => s && s.username)
+              .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+            if (latest) targetUser = latest.username;
+          }
+
+          if (!targetUser && store.users) {
+            const firstKey = Object.keys(store.users)[0];
+            if (firstKey && store.users[firstKey]?.username) {
+              targetUser = store.users[firstKey].username;
+            }
+          }
+
+          const key = String(targetUser || '').toLowerCase();
+          if (key && rawId && store.users && store.users[key] && !store.users[key].id) {
+            store.users[key].id = rawId;
+            await saveAuthStore(store);
+          }
+
+          const foundUser = key && store.users && store.users[key] ? store.users[key].username : (targetUser || 'player');
+          const st = typeof getCo2UserStats === 'function'
+            ? getCo2UserStats(store, foundUser)
+            : { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
+          const num = v => String(Number.isFinite(Number(v)) ? Number(v) : 0);
+
+          return respond(res, 200, [
+            'Login Done', '1', 'player', foundUser, '0',
+            num(st.kills), num(st.deaths), num(st.xp),
+            'IT', 'EU', 'false', 'false', '0',
+            '0', '0', '0',
+            num(st.pp), num(st.zp), num(st.sp), num(st.vp),
+            token || '0'
+          ].join('|'));
+        } catch (err) {
+          console.error('GetUserInfo.php error:', err.message);
+          return respond(res, 200, 'Login Done|1|player|player|0|0|0|0|IT|EU|false|false|0|0|0|0|0|0|0|0|0');
+        }
+      })();
+    }
+    case 'SearchPlayer.php': {
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const rawQuery = typeof fields.name === 'string'
+            ? fields.name
+            : (typeof fields.search === 'string' ? fields.search : (typeof fields.query === 'string' ? fields.query : ''));
+          const q = rawQuery.trim().toLowerCase();
+          const store = await loadAuthStore();
+          const localMatches = Object.values(store.users || {})
+            .filter(u => u && u.username && (!q || String(u.username).toLowerCase().includes(q)))
+            .map(u => {
+              const st = getCo2UserStats(store, u.username);
+              return [u.username, st.xp, st.kills, st.deaths].join('|');
+            });
+
+          if (typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
+            try {
+              const officialRes = await officialText('SearchPlayer.php', fields);
+              if (officialRes && officialRes.trim()) {
+                return respond(res, 200, officialRes);
+              }
+            } catch (_) {}
+          }
+
+          return respond(res, 200, localMatches.join('\n'));
+        } catch (err) {
+          console.error('SearchPlayer.php error:', err.message);
+          return respond(res, 200, '');
+        }
+      })();
+    }
+    case 'GetUserInfo.php': {
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const store = await loadAuthStore();
           const rawName = typeof fields.name === 'string'
             ? fields.name.trim()
             : (typeof fields.username === 'string' ? fields.username.trim() : '');
