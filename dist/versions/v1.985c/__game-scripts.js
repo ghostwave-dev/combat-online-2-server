@@ -49522,6 +49522,7 @@ window.COMMUNITY_ORIGIN = "";
     return button;
   }
   function show(menu, title) {
+    return;
     if (menu.DisableButtons || document.getElementById('community-dialog')) return;
     menu.entity.sound.play('Button');
     const dialog = text('dialog');
@@ -50059,7 +50060,7 @@ window.COMMUNITY_ORIGIN = "";
   function installCredit(menu) {
     let credit = document.getElementById('community-credit');
     if (!credit) {
-      credit = text('div','revived by deaddev ;)','community-credit');
+      credit = text('div','revived by Ghost_Wave :)','community-credit');
       credit.id = 'community-credit';
       credit.setAttribute('aria-hidden','true');
       document.body.append(credit);
