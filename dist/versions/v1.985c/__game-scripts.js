@@ -20563,11 +20563,12 @@ SmartFoxServer.prototype.ClearOpenedDoors = function () {
   });
 };
 SmartFoxServer.prototype.SpawnPlayer = function () {
+  try { const fpm = this.GameManager && this.GameManager.player && this.GameManager.player.script && this.GameManager.player.script.firstPersonMovement; if (fpm) { fpm.dying = false; fpm.dyingTime = 0; fpm.health = 200; } } catch (_) {}
   if ("Spectator" === this.CurrentTeam) return;
   if (this.spectatingUserId = null, "ZOMBIE" === this.CurrentGameMode && false === this.ZombieDisableNearSpawn && null === this.GetNearestPlayerSpawnPoint() && !(this.ZombieJoinTimer >= 2.2)) return void setTimeout(function () {
     this.SpawnPlayer();
   }.bind(this), 100);
-  if (this.ZombieDisableNearSpawn = true, true === this.GameController.waitingRestartParkour && this.GameManager.RemoveCheckpoint(), this.GameController.waitingRestartParkour = false, !(this.GameManager.player.script.firstPersonMovement.AfkTime <= 0) && (this.GameManager.LeaveCurrentVehicle(), this.LeaveBoat(), this.InitSpawn(), this.GameManager.ReInit(), this.Respawn(), this.UpdateRemoteDistances(), true !== this.IsParkour && true !== this.IsPuzzle || (this.requestedVehicleName = "", this.requestedVehicleMyId = -999, this.GameController.RestartParkourButton.enabled = true), "SOCCERJAM" === this.CurrentGameMode)) {
+  if (this.ZombieDisableNearSpawn = true, true === this.GameController.waitingRestartParkour && this.GameManager.RemoveCheckpoint(), this.GameController.waitingRestartParkour = false, (this.GameManager.LeaveCurrentVehicle(), this.LeaveBoat(), this.InitSpawn(), this.GameManager.ReInit(), this.Respawn(), this.UpdateRemoteDistances(), true !== this.IsParkour && true !== this.IsPuzzle || (this.requestedVehicleName = "", this.requestedVehicleMyId = -999, this.GameController.RestartParkourButton.enabled = true), "SOCCERJAM" === this.CurrentGameMode)) {
     var _value2091 = this.app.root.children[0] && this.app.root.children[0].children[2] ? this.app.root.children[0].children[2].findByName("MapObjects") : null;
     if (_value2091) {
       let _value2092 = _value2091.findByTag("Team1_col"),
