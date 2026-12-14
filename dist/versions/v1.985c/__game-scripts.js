@@ -20821,11 +20821,33 @@ SmartFoxServer.prototype.AutoJoinTeam = function () {
   let _team = [...this.Teams].sort((_argument1926, _argument1927) => _argument1926.players - _argument1927.players)[0].team;
   this.SetTeamName(_team);
 };
+
+SmartFoxServer.prototype.__startCo2PingLoop = function () {
+  if (this.__co2PingLoopStarted) return;
+  this.__co2PingLoopStarted = true;
+  const self = this;
+  setInterval(async () => {
+    try {
+      if (!self || !self.sfs || typeof SFS2X === 'undefined') return;
+      const t0 = performance.now();
+      await fetch('/content/_PHP/GetXP.php', {
+        method: 'POST',
+        body: 'name=' + encodeURIComponent(localStorage.getItem('co2_username') || '')
+      });
+      let rtt = Math.round(performance.now() - t0);
+      if (!Number.isFinite(rtt) || rtt < 1) rtt = 15;
+      if (rtt > 999) rtt = 999;
+      self.sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", rtt)]));
+    } catch (_) {}
+  }, 4000);
+};
+
 SmartFoxServer.prototype.onPingPong = function (_argument1928) {
   var _value2149 = Math.round(100 * _argument1928.lagValue) / 100,
     _value2150 = Math.ceil(_value2149);
   _value2150 >= 999 && (_value2150 = 999);
   var _items89 = [];
+  this.__startCo2PingLoop && this.__startCo2PingLoop();
   _items89.push(new SFS2X.SFSUserVariable("Ping", _value2150));
   this.sfs.send(new SFS2X.SetUserVariablesRequest(_items89));
 };
