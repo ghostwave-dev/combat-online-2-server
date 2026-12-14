@@ -15,7 +15,7 @@ const distance = (a,b) => Math.hypot(...a.Position.map((v,i) => v - b.Position[i
 const stats = () => ({Kills: 0, Deaths: 0, Health: 200, Shooting: false});
 const sounds = new Set(['SingleShot', 'Reload', 'LocalBloodImpact', 'LocalStabBloodImpact',
   'LocalBatBloodImpact', 'WaterSplashLow', 'WaterSplashMedium', 'TeleportSound', 'BouncePlayerSound', 'Lava']);
-const respawnMs = 1000;
+const respawnMs = 50;
 
 function visualEffect(data) {
   const {cmd} = data;
@@ -76,7 +76,7 @@ class Room {
     this.members = new Map();
     this.bans = new Set();
     this.ownerId = null;
-    this.antiCheatEnabled = false;
+    this.antiCheatEnabled = true;
     this.reset(0);
   }
 
