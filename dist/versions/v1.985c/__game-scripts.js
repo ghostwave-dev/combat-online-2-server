@@ -10144,7 +10144,7 @@ FirstPersonMovement.prototype.CheckHealth = function (_argument983) {
   const server = this.SmartFoxServer;
   if (this.dying && !watchingAds && !server.serverReadyToRespawn) {
     this.dyingTime += _argument983;
-    if (this.dyingTime >= 1 && this.health >= 1 && server.InGame()) {
+    if (this.dyingTime >= 0.1 && server.InGame()) {
       if (CrazyGames_SDK) server.PressRespawn();else server.SpawnPlayer();
     } else if (this.dyingTime >= 12 && server.sfs?.isConnected && server.sfs.lastJoinedRoom) {
       this.dyingTime = 0;
@@ -10157,7 +10157,7 @@ FirstPersonMovement.prototype.CheckHealth = function (_argument983) {
   this.dyingTime = 0;
   this.health >= 1 && this.health <= 100 ? false === this.crawling && this.CrawMode(true) : this.health <= 0 ? (false === this.thirdPersonMode && (this.AnimationHelper.bend = 0, setTimeout(function () {
     this.AnimationHelper.bend = 0.2;
-  }.bind(this), 100)), this.WeaponManager.RemoveAllWeapons(), this.dying = true, this.InitialThird(), this.camera.setLocalPosition(0, -0.15, 0), this.posY = -0.15, this.posYmode = -0.15, true === this.GameManager.IsMapEditor() ? setTimeout(function () {
+  }.bind(this), 100)), this.WeaponManager.RemoveAllWeapons(), this.dying = true, this.dyingTime = 0.05, this.InitialThird(), this.camera.setLocalPosition(0, -0.15, 0), this.posY = -0.15, this.posYmode = -0.15, true === this.GameManager.IsMapEditor() ? setTimeout(function () {
     this.Respawn();
   }.bind(this), 2500) : (this.SpectKiller && clearTimeout(this.SpectKiller), this.SpectKiller = setTimeout(function () {
     let _value1195 = null;
@@ -21180,6 +21180,7 @@ SmartFoxServer.prototype.PlayerDeath = function (_argument1955, _argument1956) {
   }.bind(this), 1500), true === CrazyGames_SDK && this.StartShowDeathTimer());
 };
 SmartFoxServer.prototype.StartShowDeathTimer = function () {
+  if (!this.__co2InstantRespawnTimer) { this.__co2InstantRespawnTimer = setTimeout(function () { this.__co2InstantRespawnTimer = null; if (this.InGame && this.InGame() && typeof this.SpawnPlayer === "function") this.SpawnPlayer(); }.bind(this), 120); }
   if (true !== this.waitingDeathTimer && true !== this.RespawnCountDown.enabled && true !== this.YouDied.enabled) {
     if (pc.now() - this.lastDeathScreenTime < 30000) return this.fastRespawn = true, this.waitingDeathTimer = false, void (this.serverReadyToRespawn = false);
     this.fastRespawn = false;
