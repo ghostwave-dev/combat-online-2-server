@@ -6043,7 +6043,7 @@ Account.prototype.initialize = function () {
   this.user_password = "";
   this.user_id = "";
   this.user_role = "Player";
-  this.username = "Guest";
+  this.username = "Player";
   this.user_avatar = "";
   this.kills = 0;
   this.deaths = 0;
@@ -6719,7 +6719,7 @@ Account.prototype.LoadGuestInfo = function () {
   this.Clan.CreateClanBtn && false === IsMobile && (this.Clan.CreateClanBtn.enabled = true);
   this.Clan.ManageClanBtn && (this.Clan.ManageClanBtn.enabled = false);
   this.Clan.StatisticsBtn && (this.Clan.StatisticsBtn.enabled = false);
-  this.ProfilePlayerName.element.text = "Guest";
+  this.ProfilePlayerName.element.text = "Player";
   this.ProfileAvatar.element.texture = this.app.assets.find("DefaultAvatar.jpg", "texture").resource;
   this.ProfileRankSlider.element.width = this.getRankInfo(0, 0, 0, this.ProfileRankIcon, this.ProfileRankName, this.ProfileKills, this.ProfileDeaths, this.ProfileLevelName);
   this.ProfileKD.element.text = "0";
@@ -48881,6 +48881,36 @@ window.COMMUNITY_ORIGIN = "";
       signalPubkey: value.signalPubkey, hostEcdhPublicKey: value.hostEcdhPublicKey
     };
   }
+  function __co2SyncApiRooms(region) {
+    if (!region || region.__co2FetchingRooms || typeof fetch !== 'function') return;
+    region.__co2FetchingRooms = true;
+    fetch('/api/rooms', { cache: 'no-store' })
+      .then(r => r && r.ok ? r.json() : [])
+      .then(list => {
+        if (!Array.isArray(list)) return;
+        const now = Date.now();
+        for (const item of list) {
+          if (!item || !item.id || typeof item.name !== 'string') continue;
+          const parts = item.name.split('|');
+          const roomObj = {
+            roomId: String(item.id),
+            name: parts[0] || ('Room ' + item.id),
+            hostName: parts[6] || 'Player',
+            mode: parts[2] || 'DEATHMATCH',
+            mapId: parts[5] || '1',
+            preview: parts[3] || '',
+            players: Number(item.count) || 1,
+            capacity: Number(item.capacity) || 8
+          };
+          if (roomObj.players < roomObj.capacity) {
+            publicRooms.set(roomObj.roomId, { room: roomObj, expiresAt: now + 15000 });
+          }
+        }
+        renderPublicRooms(region);
+      })
+      .catch(() => {})
+      .finally(() => { region.__co2FetchingRooms = false; });
+  }
   function renderPublicRooms(region) {
     if (!region || !region.publicRoomDirectoryActive || region.AutoQuickPlay ||
         region.MainMenu.currenGalleryMode !== 'Servers') return;
@@ -49002,6 +49032,7 @@ window.COMMUNITY_ORIGIN = "";
     this.ServerNameText.element.text = 'PUBLIC ROOMS';
     openPublicRoomDirectory(this);
     renderPublicRooms(this);
+    __co2SyncApiRooms(this);
   };
   const getRooms = Region.prototype.GetRooms;
   Region.prototype.GetRooms = function (rooms, ip, country) {

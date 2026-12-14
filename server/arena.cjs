@@ -548,7 +548,7 @@ class Arena {
       const id = this.nextId++;
       let name = typeof packet.name === 'string' ? packet.name.trim() : '';
       if (!/^[\p{L}\d_-]{2,16}$/u.test(name) || name in Object.prototype || /^(guest|admin|moderator|nadgames|server|system)/i.test(name)
-          || [...this.peers].some(other => other.user?.name.toLowerCase() === name.toLowerCase())) name = 'Guest' + id;
+          || [...this.peers].some(other => other.user?.name.toLowerCase() === name.toLowerCase())) name = 'Player' + id;
       peer.user = {id, name, vars: {}};
       return peer.send({t: 'welcome', user: peer.user, rooms: this.list()});
     }
