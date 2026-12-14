@@ -1,4 +1,5 @@
 ﻿'use strict';
+const crypto = require('node:crypto');
 
 const http = require('node:http');
 const https = require('node:https');
@@ -205,6 +206,61 @@ function localMap(fields) {
 
 // Respuestas de texto compatibles con pc.http. Los servicios antiguos de cuentas
 // y publicación no se reenvían ni se leen desde las copias .php guardadas.
+
+const AUTH_NAME_RE = /^[\p{L}\d_-]{2,16}$/u;
+const AUTH_RESERVED_RE = /^(guest|admin|moderator|nadgames|server|system)/i;
+let memoryAuthStore = { users: {}, sessions: {} };
+
+function validAuthName(name) {
+  return typeof name === 'string' && AUTH_NAME_RE.test(name.trim())
+    && !(name.trim() in Object.prototype) && !AUTH_RESERVED_RE.test(name.trim());
+}
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return salt + ':' + derived;
+}
+
+function verifyPassword(password, stored) {
+  if (typeof stored !== 'string' || !stored.includes(':')) return false;
+  const [salt, keyHex] = stored.split(':');
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  return keyBuf.length === derived.length && crypto.timingSafeEqual(keyBuf, derived);
+}
+
+async function loadAuthStore() {
+  const url = process.env.AUTH_STORE_URL;
+  if (!url) return memoryAuthStore;
+  const headers = process.env.AUTH_STORE_TOKEN
+    ? { 'Authorization': 'Bearer ' + process.env.AUTH_STORE_TOKEN, 'X-Master-Key': process.env.AUTH_STORE_TOKEN }
+    : {};
+  const res = await fetch(url, { headers });
+  if (!res.ok) return memoryAuthStore;
+  const data = await res.json();
+  const payload = data && data.record ? data.record : data;
+  return {
+    users: payload && typeof payload.users === 'object' && payload.users ? payload.users : {},
+    sessions: payload && typeof payload.sessions === 'object' && payload.sessions ? payload.sessions : {}
+  };
+}
+
+async function saveAuthStore(store) {
+  memoryAuthStore = store;
+  const url = process.env.AUTH_STORE_URL;
+  if (!url) return;
+  const headers = { 'Content-Type': 'application/json' };
+  if (process.env.AUTH_STORE_TOKEN) {
+    headers['Authorization'] = 'Bearer ' + process.env.AUTH_STORE_TOKEN;
+    headers['X-Master-Key'] = process.env.AUTH_STORE_TOKEN;
+  }
+  await fetch(url, { method: 'PUT', headers, body: JSON.stringify(store) });
+}
+
+function buildLoginDone(username, token) {
+  return ['Login Done', '1', 'player', username, '', '0', '0', '0', 'IT', 'EU', 'false', 'false', '', '0', '0', '0', '0', '0', '0', '0', token].join('|');
+}
+
 function api(arena, method, route, fields, res) {
   switch (route) {
     case 'Ranking.php': {
@@ -321,6 +377,61 @@ function api(arena, method, route, fields, res) {
         })();
       }
       return respond(res, ...localMap(fields));
+    }
+    case 'Register.php': {
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const name = typeof fields.name === 'string' ? fields.name.trim() : '';
+          const password = typeof fields.password === 'string' ? fields.password : '';
+          if (!validAuthName(name)) return respond(res, 200, 'Invalid username');
+          if (password.length < 3) return respond(res, 200, 'Password too short');
+          const store = await loadAuthStore();
+          const key = name.toLowerCase();
+          if (store.users[key]) return respond(res, 200, 'Duplicate entry');
+          store.users[key] = { username: name, passwordHash: hashPassword(password) };
+          await saveAuthStore(store);
+          return respond(res, 200, 'Success');
+        } catch (err) {
+          console.error('Register.php error:', err.message);
+          return respond(res, 500, 'Failed');
+        }
+      })();
+    }
+    case 'Login.php': {
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const name = typeof fields.name === 'string' ? fields.name.trim() : '';
+          const password = typeof fields.password === 'string' ? fields.password : '';
+          const store = await loadAuthStore();
+          const user = store.users[name.toLowerCase()];
+          if (!user) return respond(res, 200, 'Username does not exist');
+          if (!verifyPassword(password, user.passwordHash)) return respond(res, 200, 'Password is incorrect');
+          const token = crypto.randomBytes(24).toString('hex');
+          store.sessions[token] = { username: user.username, updatedAt: Date.now() };
+          await saveAuthStore(store);
+          return respond(res, 200, buildLoginDone(user.username, token));
+        } catch (err) {
+          console.error('Login.php error:', err.message);
+          return respond(res, 500, 'Login error');
+        }
+      })();
+    }
+    case 'Session.php': {
+      return (async () => {
+        try {
+          const token = typeof fields.token === 'string' ? fields.token.trim() : '';
+          if (!token) return respond(res, 200, 'Invalid session');
+          const store = await loadAuthStore();
+          const sess = store.sessions[token];
+          if (!sess || !sess.username) return respond(res, 200, 'Invalid session');
+          return respond(res, 200, buildLoginDone(sess.username, token));
+        } catch (err) {
+          console.error('Session.php error:', err.message);
+          return respond(res, 500, 'Session error');
+        }
+      })();
     }
     default:
       return respond(res, 404, 'This service is unavailable on the community server.');

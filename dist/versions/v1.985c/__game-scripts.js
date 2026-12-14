@@ -6416,7 +6416,7 @@ Account.prototype.Login = function () {
               "Account" === CurrentWindow && this.MainMenu.OpenStatus("signing in to your account..");
               self_account = this;
               var _value685 = MD5(_value683 + _value684 + secret_key);
-              pc.http.post("https://combatonline2.com/content/_PHP/Login.php", {
+              pc.http.post("/content/_PHP/Login.php", {
                 name: _value683,
                 password: _value684,
                 hash: _value685
@@ -6473,6 +6473,8 @@ Account.prototype.LoginProcess = function (_argument625) {
         if (_argument625.includes("|")) {
           var _value692 = _argument625.split("|"[0]);
           if ("Login Done" == _value692[0]) {
+            this.isLogged = true;
+            if (_value692[20]) { try { localStorage.setItem("co_auth_token", _value692[20]); } catch {} }
             this.user_id = _value692[1];
             this.user_role = _value692[2];
             this.username = _value692[3];
@@ -48264,6 +48266,29 @@ window.COMMUNITY_ORIGIN = "";
     return getGuestPlayerName();
   }
   window.communityGetPlayerName = readName;
+
+  window.__coAutoLoginReady = (async function () {
+    try {
+      const savedToken = localStorage.getItem('co_auth_token');
+      if (!savedToken) return;
+      await new Promise(resolve => {
+        pc.http.post('/content/_PHP/Session.php', { token: savedToken }, function (_err, resp) {
+          if (typeof resp === 'string' && resp.startsWith('Login Done|')) {
+            const parts = resp.split('|');
+            if (window.menu && window.menu.Account) {
+              window.menu.Account.isLogged = true;
+              window.menu.Account.user_id = parts[1];
+              window.menu.Account.user_role = parts[2];
+              window.menu.Account.username = parts[3];
+              if (typeof window.menu.Account.LoadGuestInfo === "function") window.menu.Account.LoadGuestInfo();
+            }
+          }
+          resolve();
+        });
+      });
+    } catch {}
+  })();
+
   window.readName = readName;
 
   function unpack(obj) {
