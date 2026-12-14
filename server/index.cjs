@@ -22,6 +22,67 @@ const types = {
   '.basis':'application/octet-stream', '.ttf':'font/ttf', '.txt':'text/plain; charset=utf-8'
 };
 const plain = 'text/plain; charset=utf-8';
+
+const CO2_STORAGE_GUARD = `<script>(function(){try{
+const GUEST_RE = /^guest\d*$/i;
+function activeUser(){
+  for (const k of ['co2_username','co2_user','username','playerName','player_name','co2_account']) {
+    const v = localStorage.getItem(k);
+    if (v && !GUEST_RE.test(v.trim())) return v.trim();
+  }
+  return '';
+}
+function setUserEverywhere(u){
+  if (!u || GUEST_RE.test(u.trim())) return;
+  const clean = u.trim();
+  for (const k of ['co2_username','co2_user','username','playerName','player_name','co2_account']) {
+    localStorage.setItem(k, clean);
+  }
+}
+const origSetItem = localStorage.setItem.bind(localStorage);
+localStorage.setItem = function(k, v){
+  const s = String(v ?? '');
+  if (GUEST_RE.test(s.trim())) {
+    const acc = activeUser();
+    if (acc) return origSetItem(k, acc);
+    return;
+  }
+  if (/user|name|account|player|login/i.test(String(k)) && s.trim()) {
+    setUserEverywhere(s);
+  }
+  return origSetItem(k, s);
+};
+const origGetItem = localStorage.getItem.bind(localStorage);
+localStorage.getItem = function(k){
+  const v = origGetItem(k);
+  if (typeof v === 'string' && GUEST_RE.test(v.trim())) {
+    const acc = activeUser();
+    if (acc) return acc;
+  }
+  return v;
+};
+const origFetch = window.fetch ? window.fetch.bind(window) : null;
+if (origFetch) {
+  window.fetch = async function(...args){
+    const resp = await origFetch(...args);
+    try {
+      const url = String(args[0]?.url || args[0] || '');
+      if (/Login\.php|Session\.php|GetUserInfo\.php/i.test(url)) {
+        const txt = await resp.clone().text();
+        if (txt.startsWith('Login Done|')) {
+          const parts = txt.split('|');
+          const uname = (parts[3] || '').trim();
+          if (uname && !GUEST_RE.test(uname)) setUserEverywhere(uname);
+        }
+      }
+    } catch(_){}
+    return resp;
+  };
+}
+const acc = activeUser();
+if (acc) setUserEverywhere(acc);
+}catch(_){}})();</script>`;
+
 const json = 'application/json; charset=utf-8';
 const gameOptions = fs.readFileSync(path.join(root, 'content/_PHP/GetOptions.php'));
 
@@ -551,6 +612,80 @@ function api(arena, method, route, fields, res) {
         } catch (err) {
           console.error('GetXP.php error:', err.message);
           return respond(res, 200, 'Login Done|0|0|0|0|0');
+        }
+      })();
+    }
+    case 'SearchPlayer.php': {
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const rawQuery = typeof fields.name === 'string'
+            ? fields.name
+            : (typeof fields.search === 'string' ? fields.search : (typeof fields.query === 'string' ? fields.query : ''));
+          const q = rawQuery.trim().toLowerCase();
+          const store = await loadAuthStore();
+          const localMatches = Object.values(store.users || {})
+            .filter(u => u && u.username && (!q || String(u.username).toLowerCase().includes(q)))
+            .map(u => {
+              const st = getCo2UserStats(store, u.username);
+              return [u.username, st.xp, st.kills, st.deaths].join('|');
+            });
+
+          if (typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
+            try {
+              const officialRes = await officialText('SearchPlayer.php', fields);
+              if (officialRes && officialRes.trim()) {
+                return respond(res, 200, officialRes);
+              }
+            } catch (_) {}
+          }
+
+          return respond(res, 200, localMatches.join('\n'));
+        } catch (err) {
+          console.error('SearchPlayer.php error:', err.message);
+          return respond(res, 200, '');
+        }
+      })();
+    }
+    case 'GetUserInfo.php': {
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const store = await loadAuthStore();
+          const sessions = Object.values(store.sessions || {})
+            .filter(s => s && s.username && !/^guest\d*$/i.test(String(s.username).trim()))
+            .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          const users = Object.values(store.users || {})
+            .filter(u => u && u.username && !/^guest\d*$/i.test(String(u.username).trim()));
+
+          const requested = [fields.name, fields.username, fields.user, fields.player, fields.target]
+            .find(v => typeof v === 'string' && v.trim().length > 0 && !/^guest\d*$/i.test(v.trim()))?.trim() || '';
+
+          let targetUser = requested;
+          if (!targetUser && sessions.length > 0) targetUser = sessions[0].username;
+          if (!targetUser && users.length > 0) targetUser = users[0].username;
+          if (!targetUser) targetUser = 'Player';
+
+          const st = typeof getCo2UserStats === 'function'
+            ? getCo2UserStats(store, targetUser)
+            : { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
+          const num = v => {
+            const n = Number(v);
+            return Number.isFinite(n) && !Number.isNaN(n) ? String(Math.trunc(n)) : '0';
+          };
+          const token = typeof fields.token === 'string' && fields.token.trim() ? fields.token.trim() : '1';
+
+          return respond(res, 200, [
+            'Login Done', '1', 'player', targetUser, '0',
+            num(st.kills), num(st.deaths), num(st.xp),
+            'IT', 'EU', 'false', 'false', '0',
+            '0', '0', '0',
+            num(st.pp), num(st.zp), num(st.sp), num(st.vp),
+            token
+          ].join('|'));
+        } catch (err) {
+          console.error('GetUserInfo.php error:', err.message);
+          return respond(res, 200, 'Login Done|1|player|Player|0|0|0|0|IT|EU|false|false|0|0|0|0|0|0|0|0|1');
         }
       })();
     }
