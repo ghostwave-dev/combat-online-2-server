@@ -49693,7 +49693,7 @@ window.COMMUNITY_ORIGIN = "";
         scheduleWelcome(menu,1000);
         return;
       }
-      welcome(menu);
+      // welcome disabled on startup
     },delay);
   }
 
