@@ -48370,9 +48370,9 @@ window.COMMUNITY_ORIGIN = "";
   const E = native.SFSEvent;
   let guestPlayerName = '';
   function getGuestPlayerName() {
-    if (!guestPlayerName) {
-      guestPlayerName = 'guest' + Math.floor(100000 + Math.random() * 900000);
-      try { localStorage.setItem('communityName',guestPlayerName); } catch {}
+    if (!guestPlayerName || /^guest/i.test(guestPlayerName)) {
+      guestPlayerName = 'Player';
+      try { localStorage.setItem('communityName', guestPlayerName); } catch {}
     }
     return guestPlayerName;
   }
@@ -49058,6 +49058,22 @@ window.COMMUNITY_ORIGIN = "";
   const joinRoomFromButton = MainMenu.prototype.JoinRoomFromButton;
   MainMenu.prototype.JoinRoomFromButton = function (room, fields) {
     if (!room || !room._publicP2PRoom) return joinRoomFromButton.call(this, room, fields);
+    if (!room._publicP2PRoom.signalPubkey && this.SmartFoxServer && typeof this.SmartFoxServer.TryJoinRoom === 'function') {
+      const numericId = Number(room._publicP2PRoom.roomId || room.id);
+      this.OpenStatus('JOINING ROOM..');
+      this.RoomInfoWindow.enabled = false;
+      this.SetInputs('absolute');
+      this.SmartFoxServer.TryJoinRoom({
+        _id: numericId,
+        id: numericId,
+        _name: room._name || room.name || '',
+        name: room._name || room.name || '',
+        _isGame: true,
+        isGame: true,
+        isPasswordProtected: false
+      });
+      return;
+    }
     if (room._publicP2PRoom.owned) {
       this.Popup.OpenPopup('YOUR ROOM', 'You created this room and cannot join it.');
       return;
