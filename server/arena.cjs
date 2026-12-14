@@ -76,7 +76,7 @@ class Room {
     this.members = new Map();
     this.bans = new Set();
     this.ownerId = null;
-    this.antiCheatEnabled = true;
+    this.antiCheatEnabled = false;
     this.reset(0);
   }
 
@@ -247,7 +247,7 @@ class Room {
     if (Math.hypot(position[0] - previous[0], position[2] - previous[2], verticalDelta) < 0.2) return;
     if (!peer.flight) peer.flight = {startedAt:now, startY:previous[1], peakY:position[1]};
     peer.flight.peakY = Math.max(peer.flight.peakY, position[1]);
-    if (now - peer.flight.startedAt >= 4000 && peer.flight.peakY - peer.flight.startY >= 8) {
+    if (false && now - peer.flight.startedAt >= 4000 && peer.flight.peakY - peer.flight.startY >= 8) {
       this.reportViolation(peer, 'flying', now);
       peer.flight = null;
     }
@@ -292,8 +292,8 @@ class Room {
         const elapsed = Math.max(0, now - peer.lastPositionAt);
         const delta = vars.Position && Math.hypot(...data.Position.map((v,i) => v - vars.Position[i]));
         const speedLimit = 3 + 0.045 * elapsed;
-        if (delta > speedLimit) this.reportViolation(peer, 'speed', now);
-        else if (!peer.lastPositionAt || !delta || delta <= speedLimit) {
+        if (delta > speedLimit * 4) this.reportViolation(peer, 'speed', now);
+        if (!peer.lastPositionAt || !delta || delta <= speedLimit * 4) {
           patch.Position = data.Position;
           if (vars.Position) this.trackFlight(peer, vars.Position, data.Position, now);
           peer.lastPositionAt = now;
