@@ -20930,6 +20930,7 @@ SmartFoxServer.prototype.__co2OwnConnPing = function () {
       if (self && self.sfs && self.sfs.mySelf && self.sfs.mySelf._variables) {
         self.sfs.mySelf._variables.Ping = { name: "Ping", value: pingMs, type: "int" };
       }
+      self.__co2LastPing = pingMs;
       if (self && self.app && self.app.root) {
         const list = self.app.root.find(n => n && n.name && /ping/i.test(n.name) && n.element && typeof n.element.text !== 'undefined');
         if (Array.isArray(list)) {
@@ -20971,7 +20972,11 @@ SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argum
   _argument1929.containsVariable("Deaths") && (_value2163 = _argument1929.getVariable("Deaths").value);
   _value2156.element.text = _value2163;
   var _value2164 = 0;
-  _argument1929.containsVariable("Ping") && "int" === _argument1929.getVariable("Ping").type && (_value2164 = _argument1929.getVariable("Ping").value) >= 999 && (_value2164 = 999);
+  _argument1929.containsVariable("Ping") && "int" === _argument1929.getVariable("Ping").type && (_value2164 = _argument1929.getVariable("Ping").value);
+  if ((!_value2164 || _value2164 <= 0) && this.sfs && this.sfs.mySelf && _argument1929.id === this.sfs.mySelf.id && this.__co2LastPing > 0) {
+    _value2164 = this.__co2LastPing;
+  }
+  if (_value2164 >= 999) _value2164 = 999;
   _value2157.element.text = _value2164;
   _value2151.button.on("click", function () {
     if (true === this.Menu.script.mainMenu.DisableButtons) return;
