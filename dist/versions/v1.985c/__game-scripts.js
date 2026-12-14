@@ -10107,7 +10107,40 @@ FirstPersonMovement.prototype.ReInit = function () {
 FirstPersonMovement.prototype.SelfDeath = function () {
   this.health = 0;
 };
+
+FirstPersonMovement.prototype.__co2CheckBenchReturn = function () {
+  try {
+    if (!this.entity || !this.app || !this.app.root) return;
+    if (!this.__co2StartPos) {
+      const p = this.entity.getPosition();
+      if (p) this.__co2StartPos = p.clone();
+    }
+    const now = performance.now();
+    if (this.__co2LastBenchAt && now - this.__co2LastBenchAt < 1200) return;
+    const p = this.entity.getPosition();
+    if (!p) return;
+    const candidates = this.app.root.find(n => n && n.name && /bench|chair/i.test(n.name));
+    if (!Array.isArray(candidates) || !candidates.length) return;
+    for (const c of candidates) {
+      if (!c || !c.enabled || !c.getPosition) continue;
+      const cp = c.getPosition();
+      if (!cp) continue;
+      const d = Math.hypot(p.x - cp.x, p.y - cp.y, p.z - cp.z);
+      if (d < 2.2) {
+        this.__co2LastBenchAt = now;
+        if (this.__co2StartPos && this.entity.rigidbody) {
+          this.entity.rigidbody.teleport(this.__co2StartPos.x, this.__co2StartPos.y + 0.5, this.__co2StartPos.z);
+        } else if (this.SmartFoxServer && typeof this.SmartFoxServer.SpawnPlayer === 'function') {
+          this.SmartFoxServer.SpawnPlayer();
+        }
+        break;
+      }
+    }
+  } catch (_) {}
+};
+
 FirstPersonMovement.prototype.CheckHealth = function (_argument983) {
+  this.__co2CheckBenchReturn && this.__co2CheckBenchReturn();
   const server = this.SmartFoxServer;
   if (this.dying && !watchingAds && !server.serverReadyToRespawn) {
     this.dyingTime += _argument983;
@@ -20878,8 +20911,39 @@ SmartFoxServer.prototype.__co2StartLivePing = function () {
   }, 2500);
 };
 
+
+SmartFoxServer.prototype.__co2OwnConnPing = function () {
+  if (this.__co2OwnConnPing) return;
+  this.__co2OwnConnPing = true;
+  const self = this;
+  setInterval(async () => {
+    try {
+      const t0 = performance.now();
+      await fetch(window.location.origin + '/health', { cache: 'no-store' }).catch(() => fetch('/content/_PHP/GetXP.php', { method: 'HEAD', cache: 'no-store' }));
+      let pingMs = Math.round(performance.now() - t0);
+      if (!Number.isFinite(pingMs) || pingMs < 1) pingMs = 12;
+      if (pingMs > 999) pingMs = 999;
+      if (self && self.sfs && typeof SFS2X !== 'undefined' && self.sfs.send) {
+        self.sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", pingMs)]));
+      }
+      if (self && self.sfs && self.sfs.mySelf && self.sfs.mySelf._variables) {
+        self.sfs.mySelf._variables.Ping = { name: "Ping", value: pingMs, type: "int" };
+      }
+      if (self && self.app && self.app.root) {
+        const list = self.app.root.find(n => n && n.name && /ping/i.test(n.name) && n.element && typeof n.element.text !== 'undefined');
+        if (Array.isArray(list)) {
+          for (const el of list) {
+            if (/^\d+$/.test(String(el.element.text).trim())) el.element.text = String(pingMs);
+          }
+        }
+      }
+    } catch (_) {}
+  }, 2000);
+};
+
 SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argument1930) {
   if (!_argument1930 || !_argument1929) return;
+  this.__co2OwnConnPing && this.__co2OwnConnPing();
   this.__co2StartLivePing && this.__co2StartLivePing();
   let _value2151 = _argument1930.children[2],
     _value2152 = _argument1930.children[3],
