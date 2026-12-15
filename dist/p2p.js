@@ -218,6 +218,7 @@
    url.hash='group='+group
    try{history.replaceState(null,'',url.pathname+url.search+url.hash)}catch{}
    try{window.__coSetStatus&&window.__coSetStatus('JOINING ROOM...')}catch{}
+   try{window.dispatchEvent(new CustomEvent('co:p2p-room-joined',{detail:{role:'guest',roomId:room.roomId,group}}))}catch{}
   }finally{
    connection?.close()
   }

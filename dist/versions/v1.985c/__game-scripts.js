@@ -48442,6 +48442,19 @@ window.COMMUNITY_ORIGIN = "";
       }
     } catch {}
   };
+  window.addEventListener('co:p2p-room-joined', function (ev) {
+    try {
+      const detail = ev && ev.detail ? ev.detail : {};
+      if (detail.roomId) RoomCode = String(detail.roomId);
+      RoomCode_AutoJoinRoom = true;
+      if (typeof window.__coSetStatus === 'function') window.__coSetStatus('JOINING ROOM...');
+      const m = window.menu;
+      if (m && typeof m.ExecuteJoinFriendRoom === 'function') {
+        const fallbackRegion = detail.region || (m.Region && m.Region.lastRegion) || m.CurrentRegion || CustomRegion || 'NA';
+        m.ExecuteJoinFriendRoom({ roomId: detail.roomId, group: detail.group, region: fallbackRegion });
+      }
+    } catch {}
+  });
   window.readName = readName;
 
   function unpack(obj) {
