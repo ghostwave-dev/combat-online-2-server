@@ -49104,6 +49104,70 @@ window.COMMUNITY_ORIGIN = "";
       this.Popup.OpenPopup('ROOM UNAVAILABLE', error.message || 'UNABLE TO JOIN THIS ROOM.');
     });
   };
+  const inviteCodeParam = (() => {
+    try {
+      const val = new URLSearchParams(location.search).get('code');
+      return val ? String(val).trim() : '';
+    } catch {
+      return '';
+    }
+  })();
+  let inviteCodeHandled = false;
+  function tryAutoJoinInviteCode(regionInstance) {
+    if (!inviteCodeParam || inviteCodeHandled || !regionInstance || !regionInstance.MainMenu) return;
+    const menu = regionInstance.MainMenu;
+    if (!menu.SmartFoxServer || typeof menu.SmartFoxServer.TryJoinRoom !== 'function') return;
+    let matched = null;
+    for (const entry of publicRooms.values()) {
+      const r = entry && entry.room;
+      if (!r) continue;
+      if (String(r.roomId) === inviteCodeParam || String(r.code || '') === inviteCodeParam) {
+        matched = r;
+        break;
+      }
+    }
+    if (!matched) return;
+    inviteCodeHandled = true;
+    const numericId = Number(matched.roomId);
+    const title = (matched.hostName + ' · ' + matched.name).slice(0, 40);
+    const fullName = [title, '', matched.mode, matched.preview, matched.roomId, matched.mapId, matched.hostName,
+      'false', 'true', 'false', 'false'].join('|');
+    menu.OpenStatus('JOINING ROOM..');
+    menu.SetInputs('absolute');
+    menu.SmartFoxServer.TryJoinRoom({
+      id: numericId,
+      _id: numericId,
+      name: fullName,
+      _name: fullName,
+      isGame: true,
+      _isGame: true,
+      isPasswordProtected: false,
+      ip: 'nostr',
+      servercountry: 'EU'
+    });
+  }
+  const syncApiRoomsOrig = __co2SyncApiRooms;
+  __co2SyncApiRooms = function (region) {
+    syncApiRoomsOrig(region);
+    if (inviteCodeParam && !inviteCodeHandled) {
+      setTimeout(() => tryAutoJoinInviteCode(region), 250);
+    }
+  };
+  const renderPublicRoomsOrig = renderPublicRooms;
+  renderPublicRooms = function (region) {
+    const res = renderPublicRoomsOrig(region);
+    tryAutoJoinInviteCode(region);
+    return res;
+  };
+  const initMenuForInvite = MainMenu.prototype.initialize;
+  MainMenu.prototype.initialize = function (...args) {
+    const res = initMenuForInvite.apply(this, args);
+    if (inviteCodeParam && !inviteCodeHandled && this.Region) {
+      __co2SyncApiRooms(this.Region);
+    }
+    return res;
+  };
+
   const loadGuest = Account.prototype.LoadGuestInfo;
   Account.prototype.LoadGuestInfo = function () {
     loadGuest.call(this);
