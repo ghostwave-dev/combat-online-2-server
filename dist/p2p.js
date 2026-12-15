@@ -216,7 +216,8 @@
    url.searchParams.set('role','guest')
    url.searchParams.set('room',room.roomId)
    url.hash='group='+group
-   location.assign(url.href)
+   try{history.replaceState(null,'',url.pathname+url.search+url.hash)}catch{}
+   try{window.__coSetStatus&&window.__coSetStatus('JOINING ROOM...')}catch{}
   }finally{
    connection?.close()
   }

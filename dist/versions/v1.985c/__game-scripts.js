@@ -48432,6 +48432,16 @@ window.COMMUNITY_ORIGIN = "";
     } catch {}
   })();
 
+  window.__coSetStatus = function (msg) {
+    try {
+      const m = window.menu || (window.menu && window.menu.mainMenu);
+      const mainMenu = (m && typeof m.OpenStatus === 'function') ? m : (m && m.mainMenu && typeof m.mainMenu.OpenStatus === 'function' ? m.mainMenu : null);
+      if (mainMenu) {
+        if (msg) mainMenu.OpenStatus(msg);
+        else if (typeof mainMenu.CloseStatus === 'function') mainMenu.CloseStatus();
+      }
+    } catch {}
+  };
   window.readName = readName;
 
   function unpack(obj) {
