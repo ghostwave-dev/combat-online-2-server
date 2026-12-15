@@ -212,12 +212,11 @@
    const shared=await crypto.subtle.deriveKey({name:'ECDH',public:hostPublic},pair.privateKey,{name:'AES-GCM',length:256},false,['decrypt'])
    const group=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:decodeBase64(response.iv)},shared,decodeBase64(response.encryptedGroup)))
    if(!/^[A-F0-9]{32}$/i.test(group))throw new Error('This room could not be joined')
-   const nextUrl=new URL(location.href)
-   nextUrl.searchParams.delete('role')
-   nextUrl.searchParams.set('room',room.roomId)
-   nextUrl.hash='group='+group
-   history.replaceState(null,'',nextUrl.pathname+nextUrl.search+nextUrl.hash)
-   window.__co2JoinedPublicRoom={roomId:room.roomId,group}
+   const url=new URL('/versions/v1.985c/',location.origin)
+   url.searchParams.set('role','guest')
+   url.searchParams.set('room',room.roomId)
+   url.hash='group='+group
+   location.assign(url.href)
   }finally{
    connection?.close()
   }
