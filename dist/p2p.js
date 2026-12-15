@@ -372,7 +372,11 @@
   clearChannel(link)
   link.pc.close()
   if(host)worker.postMessage({id,raw:'close'})
-  else stop()
+  else{
+   clearChannel(link)
+   try{signal?.close()}catch{}
+   try{window.dispatchEvent(new CustomEvent('co:p2p-host-left',{detail:{roomId:window.communityP2PRoomId||''}}))}catch{}
+  }
  }
  function attach(id,link,channel){
   link.channel=channel
