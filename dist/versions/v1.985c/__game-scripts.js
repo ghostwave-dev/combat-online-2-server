@@ -21761,8 +21761,15 @@ SmartFoxServer.prototype.SetPriority = function (_argument2001) {
   0 === _argument2001 ? (sendrate_1 = 0.11, sendrate_2 = 0.1, poslerp_1 = 5.7, poslerp_2 = 6.2, rotlerp = 10, vehicle_sendrate = 0.115, vehicle_poslerpmin = 4, vehicle_poslerpmax = 8) : 1 === _argument2001 ? (sendrate_1 = 0.09, sendrate_2 = 0.085, poslerp_1 = 6, poslerp_2 = 6.5, rotlerp = 11.5, vehicle_sendrate = 0.105, vehicle_poslerpmin = 4.3, vehicle_poslerpmax = 8.6) : 2 === _argument2001 ? (sendrate_1 = 0.075, sendrate_2 = 0.065, poslerp_1 = 6.4, poslerp_2 = 6.9, rotlerp = 13, vehicle_sendrate = 0.095, vehicle_poslerpmin = 4.6, vehicle_poslerpmax = 9.2) : 3 === _argument2001 && (sendrate_1 = 0.06, sendrate_2 = 0.05, poslerp_1 = 7, poslerp_2 = 7.5, rotlerp = 15, vehicle_sendrate = 0.085, vehicle_poslerpmin = 4.9, vehicle_poslerpmax = 9.8);
 };
 SmartFoxServer.prototype.Login = function (_argument2002) {
+  if (window.__coAutoLoginReady && !this.__coLoginWaited) {
+    this.__coLoginWaited = true;
+    Promise.resolve(window.__coAutoLoginReady).finally(() => {
+      this.Login(_argument2002);
+    });
+    return;
+  }
   let _value2303 = this.Account.username || "";
-  _value2303 = "Guest" === _value2303 ? "" : _value2303;
+  _value2303 = /^guest/i.test(_value2303) ? "" : _value2303;
   let _value2304 = new SFS2X.SFSObject();
   if (true !== poki_init || "" === _value2303) {
     _value2304.putUtfString("pass", this.Account.user_password);
