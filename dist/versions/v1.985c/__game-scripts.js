@@ -23344,9 +23344,16 @@ SmartFoxServer.prototype.onLogin = function (_argument2184) {
         this.Menu.script.mainMenu.CurrentPass = "";
         true === _value2654.isPasswordProtected ? this.sfs.send(new SFS2X.JoinRoomRequest(_value2654, _value2655)) : this.sfs.send(new SFS2X.JoinRoomRequest(_value2654));
       } else {
-        this.Menu.script.mainMenu.RoomInfoWindow.enabled = false;
-        this.Menu.script.popup.OpenPopup("ERROR", "THIS ROOM NO LONGER EXISTS. TRY ANOTHER.");
-        this.Disconnect(false);
+        if (window.__coPendingP2PJoin && this.Menu && this.Menu.script && this.Menu.script.smartFoxServer && typeof this.Menu.script.smartFoxServer.OpenGame === "function") {
+          window.__coPendingP2PJoin = false;
+          if (typeof window.__coSetStatus === "function") window.__coSetStatus("");
+          this.Menu.script.mainMenu.RoomInfoWindow.enabled = false;
+          this.Menu.script.smartFoxServer.OpenGame();
+        } else {
+          this.Menu.script.mainMenu.RoomInfoWindow.enabled = false;
+          this.Menu.script.popup.OpenPopup("ERROR", "THIS ROOM NO LONGER EXISTS. TRY ANOTHER.");
+          this.Disconnect(false);
+        }
       }
     }
   }
@@ -48476,6 +48483,19 @@ window.COMMUNITY_ORIGIN = "";
       const detail = ev && ev.detail ? ev.detail : {};
       if (detail.roomId) { RoomCode = String(detail.roomId); window.communityP2PRoomId = String(detail.roomId); }
       RoomCode_AutoJoinRoom = true;
+      window.__coPendingP2PJoin = true;
+      setTimeout(function () {
+        if (window.__coPendingP2PJoin) {
+          window.__coPendingP2PJoin = false;
+          if (typeof window.__coSetStatus === "function") window.__coSetStatus("");
+          var mm = window.menu && window.menu.script && window.menu.script.mainMenu;
+          var sfs = mm && mm.SmartFoxServer;
+          if (sfs && typeof sfs.OpenGame === "function") {
+            try { mm.RoomInfoWindow.enabled = false; } catch {}
+            try { sfs.OpenGame(); } catch {}
+          }
+        }
+      }, 1500);
       if (typeof window.__coSetStatus === 'function') window.__coSetStatus('JOINING ROOM...');
       const m = window.menu;
       if (m && typeof m.ExecuteJoinFriendRoom === 'function') {
