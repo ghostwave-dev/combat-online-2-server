@@ -49125,6 +49125,75 @@ window.COMMUNITY_ORIGIN = "";
     }
     return result;
   };
+  function sanitizePlayerName(raw) {
+  let clean = String(raw || '').trim().replace(/[<>|&;]/g, '').slice(0, 16);
+  clean = clean.replace(/^(guest|admin|moderator|nadgames|server|system)[_\-\s0-9]*/i, '').trim();
+  return clean;
+}
+function promptPlayerNameBeforeJoin(onReady) {
+  const current = (localStorage.getItem('co2_username') || localStorage.getItem('username') || '').trim();
+  const cleanedCurrent = sanitizePlayerName(current);
+  if (cleanedCurrent && !/^guest/i.test(current)) {
+    localStorage.setItem('co2_username', cleanedCurrent);
+    localStorage.setItem('username', cleanedCurrent);
+    onReady(cleanedCurrent);
+    return;
+  }
+  if (document.getElementById('co2-name-modal')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'co2-name-modal';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;font-family:sans-serif;';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:#181a20;color:#fff;padding:20px 24px;border-radius:10px;min-width:280px;max-width:90vw;box-shadow:0 10px 30px rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.12);';
+  const title = document.createElement('div');
+  title.textContent = 'Come vuoi essere chiamato?';
+  title.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:10px;';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = 'Scrivi il tuo nome e premi Invio';
+  input.maxLength = 16;
+  input.value = cleanedCurrent || '';
+  input.style.cssText = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:6px;border:1px solid #444;background:#0e1015;color:#fff;font-size:14px;outline:none;';
+  const hint = document.createElement('div');
+  hint.textContent = 'Premi Invio per entrare subito (niente guest)';
+  hint.style.cssText = 'font-size:12px;color:#aaa;margin-top:8px;';
+  const confirm = () => {
+    const chosen = sanitizePlayerName(input.value) || 'Giocatore';
+    localStorage.setItem('co2_username', chosen);
+    localStorage.setItem('username', chosen);
+    try {
+      const sfs = window.menu && window.menu.SmartFoxServer && window.menu.SmartFoxServer.sfs;
+      if (sfs && sfs.mySelf) {
+        sfs.mySelf.name = chosen;
+        if (typeof SFS2X !== 'undefined' && sfs.send) {
+          sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable('Name', chosen)]));
+        }
+      }
+    } catch (_) {}
+    overlay.remove();
+    onReady(chosen);
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      confirm();
+    }
+  });
+  box.appendChild(title);
+  box.appendChild(input);
+  box.appendChild(hint);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+  setTimeout(() => input.focus(), 10);
+}
+const origExecuteJoinFriendRoom = MainMenu.prototype.ExecuteJoinFriendRoom;
+MainMenu.prototype.ExecuteJoinFriendRoom = function (arg) {
+  if (arg && arg.__coNameChecked) return origExecuteJoinFriendRoom.call(this, arg);
+  const self = this;
+  promptPlayerNameBeforeJoin(() => {
+    origExecuteJoinFriendRoom.call(self, Object.assign({}, arg, { __coNameChecked: true }));
+  });
+};
   const joinRoomFromButton = MainMenu.prototype.JoinRoomFromButton;
   MainMenu.prototype.JoinRoomFromButton = function (room, fields) {
     if (!room || !room._publicP2PRoom) return joinRoomFromButton.call(this, room, fields);
