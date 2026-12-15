@@ -48469,7 +48469,7 @@ window.COMMUNITY_ORIGIN = "";
   window.addEventListener('co:p2p-room-joined', function (ev) {
     try {
       const detail = ev && ev.detail ? ev.detail : {};
-      if (detail.roomId) RoomCode = String(detail.roomId);
+      if (detail.roomId) { RoomCode = String(detail.roomId); window.communityP2PRoomId = String(detail.roomId); }
       RoomCode_AutoJoinRoom = true;
       if (typeof window.__coSetStatus === 'function') window.__coSetStatus('JOINING ROOM...');
       const m = window.menu;
