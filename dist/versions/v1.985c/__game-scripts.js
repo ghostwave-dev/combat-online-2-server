@@ -48809,11 +48809,12 @@ window.COMMUNITY_ORIGIN = "";
     const roomId = window.communityP2PRoomId;
     if (!roomId) return result;
     window.communityP2PRoomId = '';
+    if (typeof this.OpenStatus === 'function') this.OpenStatus('JOINING ROOM..');
     let attempts = 0;
     const joinRoom = () => {
       if (this.InGameResourcesDownloaded !== true || !this.SmartFoxServer || (typeof window.isP2PChannelReady === 'function' && !window.isP2PChannelReady())) {
         attempts++;
-        if (attempts >= 160) {
+        if (attempts >= 40) {
           this.communityP2PJoinTimer = null;
           console.error('P2P guest startup timed out before game assets loaded');
           this.Popup.OpenPopup('ROOM UNAVAILABLE', 'Unable to start the match. Please try again.');
