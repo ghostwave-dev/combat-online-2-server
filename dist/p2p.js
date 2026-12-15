@@ -217,7 +217,7 @@
    url.searchParams.set('room',room.roomId)
    url.hash='group='+group
    try{window.communityP2PRoomId=String(room.roomId)}catch{}
-   try{history.replaceState(null,'',url.pathname+url.search+url.hash)}catch{}
+   location.assign(url.href);return
    try{window.__coSetStatus&&window.__coSetStatus('JOINING ROOM...')}catch{}
    try{window.dispatchEvent(new CustomEvent('co:p2p-room-joined',{detail:{role:'guest',roomId:room.roomId,group}}))}catch{}
   }finally{
