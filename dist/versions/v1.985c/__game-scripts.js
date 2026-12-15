@@ -9662,6 +9662,14 @@ Region.prototype.GetRooms = function (_argument933, _argument934, _argument935) 
     if (__coMatchedRoom) {
       if (typeof window.__coSetStatus === "function") window.__coSetStatus("");
       this.MainMenu.OpenStatus("CONNECTING TO ROOM..");
+      try {
+        if (this.MainMenu && this.MainMenu.SmartFoxServer && typeof this.MainMenu.SmartFoxServer.TryJoinRoom === "function") {
+          this.MainMenu.SmartFoxServer.TryJoinRoom(__coMatchedRoom);
+          RoomCodeChatJoin = "";
+          RoomCode_AutoJoinRoom = false;
+          return;
+        }
+      } catch {}
       let _value1142 = 0,
         _value1143 = function () {
           _value1142++;
