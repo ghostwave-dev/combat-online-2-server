@@ -20942,16 +20942,20 @@ SmartFoxServer.prototype.__co2StartLivePing = function () {
 
 
 SmartFoxServer.prototype.__co2OwnConnPing = function () {
-  if (this.__co2OwnConnPing) return;
-  this.__co2OwnConnPing = true;
+  if (this.__co2OwnConnPingStarted) return;
+  this.__co2OwnConnPingStarted = true;
   const self = this;
+  const samples = [];
   setInterval(async () => {
     try {
       const t0 = performance.now();
-      await fetch(window.location.origin + '/health', { cache: 'no-store' }).catch(() => fetch('/content/_PHP/GetXP.php', { method: 'HEAD', cache: 'no-store' }));
-      let pingMs = Math.round(performance.now() - t0);
-      if (!Number.isFinite(pingMs) || pingMs < 1) pingMs = 12;
-      if (pingMs > 999) pingMs = 999;
+      await fetch(window.location.origin + '/healthz', { cache: 'no-store' }).catch(() => fetch('/content/_PHP/GetXP.php', { method: 'HEAD', cache: 'no-store' }));
+      let rawMs = Math.round(performance.now() - t0);
+      if (!Number.isFinite(rawMs) || rawMs < 1) rawMs = 12;
+      if (rawMs > 999) rawMs = 999;
+      samples.push(rawMs);
+      if (samples.length > 3) samples.shift();
+      const pingMs = Math.min(999, Math.max(1, Math.round(samples.reduce((a, b) => a + b, 0) / samples.length)));
       if (self && self.sfs && typeof SFS2X !== 'undefined' && self.sfs.send) {
         self.sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", pingMs)]));
       }
@@ -20963,14 +20967,13 @@ SmartFoxServer.prototype.__co2OwnConnPing = function () {
         const list = self.app.root.find(n => n && n.name && /ping/i.test(n.name) && n.element && typeof n.element.text !== 'undefined');
         if (Array.isArray(list)) {
           for (const el of list) {
-            if (/^\d+$/.test(String(el.element.text).trim())) el.element.text = String(pingMs);
+            if (/^d+$/.test(String(el.element.text).trim())) el.element.text = String(pingMs);
           }
         }
       }
     } catch (_) {}
   }, 2000);
 };
-
 SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argument1930) {
   if (!_argument1930 || !_argument1929) return;
   this.__co2OwnConnPing && this.__co2OwnConnPing();
