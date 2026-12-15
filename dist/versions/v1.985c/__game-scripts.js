@@ -48798,7 +48798,7 @@ window.COMMUNITY_ORIGIN = "";
   function applyCharacterModel(loader, account, model) {
     if (!loader || !model || typeof loader.LoadCharacterModel !== 'function') return;
     loader.LoadCharacterModel(JSON.stringify([String(model.id)]),
-      account && account.isLogged ? account.username : (readName(account) || 'Guest'),
+      account && account.isLogged ? account.username : readName(account),
       characterStat(account, 'xp'), characterStat(account, 'pp'),
       characterStat(account, 'zp'), characterStat(account, 'sp'));
   }
@@ -49084,7 +49084,22 @@ window.COMMUNITY_ORIGIN = "";
     }
     this.OpenStatus('JOINING ROOM...');
     this.RoomInfoWindow.enabled = false;
-    window.joinPublicP2PRoom(room._publicP2PRoom).catch(error => {
+    const numericId = Number(room._publicP2PRoom.roomId || room.id);
+    const targetRoom = {
+      _id: numericId,
+      id: numericId,
+      _name: room._name || room.name || '',
+      name: room._name || room.name || '',
+      _isGame: true,
+      isGame: true,
+      ip: room.ip || 'nostr',
+      isPasswordProtected: false
+    };
+    window.joinPublicP2PRoom(room._publicP2PRoom).then(() => {
+      if (this.SmartFoxServer && typeof this.SmartFoxServer.TryJoinRoom === 'function') {
+        this.SmartFoxServer.TryJoinRoom(targetRoom);
+      }
+    }).catch(error => {
       this.CloseStatus();
       this.Popup.OpenPopup('ROOM UNAVAILABLE', error.message || 'UNABLE TO JOIN THIS ROOM.');
     });
