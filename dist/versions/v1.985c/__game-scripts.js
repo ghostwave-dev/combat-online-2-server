@@ -9655,9 +9655,6 @@ Region.prototype.GetRooms = function (_argument933, _argument934, _argument935) 
           break;
         }
       }
-      if (!__coMatchedRoom && RoomCode && true === RoomCode_AutoJoinRoom) {
-        __coMatchedRoom = this.rooms.find(r => r && r._isGame) || null;
-      }
     }
     if (__coMatchedRoom) {
       if (typeof window.__coSetStatus === "function") window.__coSetStatus("");
