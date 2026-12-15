@@ -9643,32 +9643,45 @@ Region.prototype.GetRooms = function (_argument933, _argument934, _argument935) 
   this.totalPages = Math.ceil(this.rooms.length / _value1106);
   this.getPage(this.currentPageIndex + 1);
   this.UpdatePlayers(_items21, _argument934);
-  (RoomCode && true === RoomCode_AutoJoinRoom || RoomCodeChatJoin) && (this.rooms.length > 0 && this.rooms.forEach(_argument943 => {
-    var _value1140 = _argument943;
-    if (_value1140._isGame) {
-      let _value1141 = _value1140._name.split("|"[0])[4];
-      if (_value1141 === RoomCode || _value1141 === RoomCodeChatJoin) {
-        this.MainMenu.OpenStatus("CONNECTING TO ROOM..");
-        let _value1142 = 0,
-          _value1143 = function () {
-            _value1142++;
-            let _value1144 = this.Account && true === this.Account.isLogged,
-              _value1145 = "undefined" != typeof islogging && 2 === islogging,
-              _flag26 = false;
-            try {
-              let _value1146 = "undefined" != typeof CrazyGames_SDK && true === CrazyGames_SDK,
-                _value1147 = "Username" in localStorage && localStorage.getItem("Username");
-              _value1146 || _value1147 || (_flag26 = true);
-            } catch (_value1148) {
-              _flag26 = "undefined" != typeof CrazyGames_SDK && !CrazyGames_SDK;
-            }
-            _value1144 || _value1145 || _flag26 || _value1142 >= 65 ? (this.MainMenu.StatusText.element.text = "", this.MainMenu.StatusWindow.enabled = false, this.MainMenu.StatusClose.enabled = false, this.ConnectToRoom(_value1140)) : setTimeout(_value1143.bind(this), 100);
-          }.bind(this);
-        _value1143();
-        RoomCodeChatJoin = "";
+  if ((RoomCode && true === RoomCode_AutoJoinRoom) || RoomCodeChatJoin) {
+    let __coMatchedRoom = null;
+    if (this.rooms && this.rooms.length > 0) {
+      for (const _item of this.rooms) {
+        if (!_item || !_item._isGame) continue;
+        const _parts = typeof _item._name === "string" ? _item._name.split("|") : [];
+        const _code = _parts[4];
+        if (_code === RoomCode || _code === RoomCodeChatJoin || String(_item._id) === String(RoomCode)) {
+          __coMatchedRoom = _item;
+          break;
+        }
+      }
+      if (!__coMatchedRoom && RoomCode && true === RoomCode_AutoJoinRoom) {
+        __coMatchedRoom = this.rooms.find(r => r && r._isGame) || null;
       }
     }
-  }), RoomCode_AutoJoinRoom = false);
+    if (__coMatchedRoom) {
+      if (typeof window.__coSetStatus === "function") window.__coSetStatus("");
+      this.MainMenu.OpenStatus("CONNECTING TO ROOM..");
+      let _value1142 = 0,
+        _value1143 = function () {
+          _value1142++;
+          let _value1144 = this.Account && true === this.Account.isLogged,
+            _value1145 = "undefined" != typeof islogging && 2 === islogging,
+            _flag26 = false;
+          try {
+            let _value1146 = "undefined" != typeof CrazyGames_SDK && true === CrazyGames_SDK,
+              _value1147 = "Username" in localStorage && localStorage.getItem("Username");
+            _value1146 || _value1147 || (_flag26 = true);
+          } catch (_value1148) {
+            _flag26 = "undefined" != typeof CrazyGames_SDK && !CrazyGames_SDK;
+          }
+          _value1144 || _value1145 || _flag26 || _value1142 >= 65 ? (this.MainMenu.StatusText.element.text = "", this.MainMenu.StatusWindow.enabled = false, this.MainMenu.StatusClose.enabled = false, this.ConnectToRoom(__coMatchedRoom)) : setTimeout(_value1143.bind(this), 100);
+        }.bind(this);
+      _value1143();
+      RoomCodeChatJoin = "";
+      RoomCode_AutoJoinRoom = false;
+    }
+  }
 };
 Region.prototype.FindSpecialRoom = function () {
   if (this.rooms && 0 !== this.rooms.length) {
