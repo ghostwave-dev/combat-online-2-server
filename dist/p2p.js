@@ -261,6 +261,7 @@
    channel.close()
   }finally{channel.flushing=false}
  }
+ window.isP2PChannelReady=()=>!host&&links.get(0)?.channel?.readyState==='open'
  function sendChannel(channel,raw){
   if(channel?.readyState!=='open'||typeof raw!=='string')return
   const frames=splitPacket(raw)

@@ -48741,7 +48741,7 @@ window.COMMUNITY_ORIGIN = "";
     window.communityP2PRoomId = '';
     let attempts = 0;
     const joinRoom = () => {
-      if (this.InGameResourcesDownloaded !== true || !this.SmartFoxServer) {
+      if (this.InGameResourcesDownloaded !== true || !this.SmartFoxServer || (typeof window.isP2PChannelReady === 'function' && !window.isP2PChannelReady())) {
         attempts++;
         if (attempts >= 160) {
           this.communityP2PJoinTimer = null;
