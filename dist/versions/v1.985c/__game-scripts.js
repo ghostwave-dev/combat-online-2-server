@@ -48432,13 +48432,24 @@ window.COMMUNITY_ORIGIN = "";
     } catch {}
   })();
 
+  let __coStatusTimer = null;
   window.__coSetStatus = function (msg) {
     try {
+      if (__coStatusTimer) { clearTimeout(__coStatusTimer); __coStatusTimer = null; }
       const m = window.menu || (window.menu && window.menu.mainMenu);
       const mainMenu = (m && typeof m.OpenStatus === 'function') ? m : (m && m.mainMenu && typeof m.mainMenu.OpenStatus === 'function' ? m.mainMenu : null);
       if (mainMenu) {
-        if (msg) mainMenu.OpenStatus(msg);
-        else if (typeof mainMenu.CloseStatus === 'function') mainMenu.CloseStatus();
+        if (msg) {
+          mainMenu.OpenStatus(msg);
+          __coStatusTimer = setTimeout(function () {
+            try {
+              if (m && m.GameRoot && m.GameRoot.enabled) return;
+              if (typeof mainMenu.CloseStatus === 'function') mainMenu.CloseStatus();
+            } catch {}
+          }, 8000);
+        } else if (typeof mainMenu.CloseStatus === 'function') {
+          mainMenu.CloseStatus();
+        }
       }
     } catch {}
   };
