@@ -20685,6 +20685,15 @@ SmartFoxServer.prototype.Respawn = function (_argument1901) {
   let _value2118 = new pc.Vec3(_value2110.getPosition().x, _value2110.getPosition().y + 1, _value2110.getPosition().z),
     _value2119 = _value2110.getRotation();
   this.GameManager.currentCheckpoint && (_value2118 = new pc.Vec3(this.GameManager.currentCheckpoint.getPosition().x, this.GameManager.currentCheckpoint.getPosition().y + 1, this.GameManager.currentCheckpoint.getPosition().z), _value2119 = this.GameManager.currentCheckpoint.getRotation());
+  const mapObjectsReady = !this.MapObjects_root || (Array.isArray(this.MapObjects_root.children) && this.MapObjects_root.children.length > 0);
+  if (!mapObjectsReady && !this._spawnMapRetryCount) {
+    this._spawnMapRetryCount = 1;
+    setTimeout(() => {
+      if (typeof this.SpawnPlayer === 'function') this.SpawnPlayer();
+    }, 350);
+    return;
+  }
+  this._spawnMapRetryCount = 0;
   this.TeleportPlayerWithRotation(_player7, _value2118, _value2119);
   this.SendRespawn(_value2118, _value2110.getRotation());
   false === this.firstRespawn && (this.GameController.GameFadeUI.enabled = true, this.GameController.FadeUI.element.opacity = 1, this.GameController.CurrentObjective.setLocalPosition(new pc.Vec3(0, -34, 0)), true === this.IsParkour ? this.GameController.showObjective("PARKOUR: REACH THE FINISH LINE AS FAST AS YOU CAN!") : true === this.IsPuzzle ? this.GameController.showObjective("PUZZLE: FIND THE HIDDEN TREASURE TO WIN!") : "TEAM DEATHMATCH" === this.CurrentGameMode || "WARFARE" === this.CurrentGameMode ? this.GameController.showObjective("TEAM WITH THE MOST KILLS WINS!") : "DEATHMATCH" === this.CurrentGameMode ? ("INFINITE" !== this.MapSettings_Map.RoundTime ? this.GameController.CurrentObjective.setLocalPosition(new pc.Vec3(0, -54, 0)) : this.GameController.CurrentObjective.setLocalPosition(new pc.Vec3(0, -33, 0)), this.GameController.showObjective("FREE FOR ALL! PLAYER WITH THE MOST KILLS WINS!")) : "ZOMBIE" === this.CurrentGameMode ? (this.GameController.CurrentObjective.setLocalPosition(new pc.Vec3(0, -13, 0)), this.GameController.showObjective("ELIMINATE ZOMBIES AND PROTECT YOUR TEAMMATES!")) : "SOCCERJAM" === this.CurrentGameMode && this.GameController.showObjective("SCORE THE MOST GOALS TO WIN!"));
@@ -20722,6 +20731,7 @@ SmartFoxServer.prototype.IsValidBuyWeaponEquipped = function (_argument1902) {
   return _value2121 >= _value2122 ? (console.log("El arma \"" + _argument1902 + "\" está permitida. Requiere: " + _value2122 + " Kills, tienes: " + _value2121 + "."), true) : (console.log("El arma \"" + _argument1902 + "\" no está permitida. Requiere: " + _value2122 + " Kills, tienes: " + _value2121 + "."), false);
 };
 SmartFoxServer.prototype.TeleportPlayerWithRotation = function (_argument1903, _argument1904, _argument1905) {
+  if (!_argument1903 || !_argument1903.rigidbody || !_argument1904) return;
   _argument1903.rigidbody.linearVelocity = new pc.Vec3(0, 0, 0);
   _argument1903.rigidbody.angularVelocity = new pc.Vec3(0, 0, 0);
   _argument1903.rigidbody.teleport(_argument1904, new pc.Quat(0, 0, 0, 1));
