@@ -48378,13 +48378,11 @@ window.COMMUNITY_ORIGIN = "";
 (function (native) {
   'use strict';
   const E = native.SFSEvent;
-  let guestPlayerName = '';
+  let guestPlayerName = 'Guest';
   function getGuestPlayerName() {
-    if (!guestPlayerName || /^guest/i.test(guestPlayerName)) {
-      guestPlayerName = 'Player';
-      try { localStorage.setItem('communityName', guestPlayerName); } catch {}
-    }
-    return guestPlayerName;
+    guestPlayerName = 'Guest';
+    try { localStorage.setItem('communityName', 'Guest'); } catch {}
+    return 'Guest';
   }
   function readName(account) {
     if (account?.isLogged && typeof account.username === 'string' && account.username) {
