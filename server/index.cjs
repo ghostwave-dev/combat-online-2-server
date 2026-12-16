@@ -495,41 +495,49 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'PreParkourV2.php': {
-  const q = url.searchParams;
-  const username = String(fields.username ?? q.get('username') ?? 'Guest').trim() || 'Guest';
-  const mapid = Number(fields.mapid ?? q.get('mapid'));
-  const timeVal = Number(fields.time ?? q.get('time'));
-  if (!Number.isFinite(mapid) || mapid <= 0 || !Number.isFinite(timeVal) || timeVal <= 0) {
-    return respond(res, 400, JSON.stringify({ ok: false, error: 'Invalid parkour parameters' }), json);
+  try {
+    const q = (url && url.searchParams) ? url.searchParams : new URLSearchParams('');
+    const bodyFields = (fields && typeof fields === 'object') ? fields : {};
+    const username = String(bodyFields.username ?? q.get('username') ?? 'Guest').trim() || 'Guest';
+    const mapid = Number(bodyFields.mapid ?? q.get('mapid'));
+    const timeVal = Number(bodyFields.time ?? q.get('time'));
+    if (!Number.isFinite(mapid) || mapid <= 0 || !Number.isFinite(timeVal) || timeVal <= 0) {
+      return respond(res, 400, JSON.stringify({ ok: false, error: 'Invalid parkour parameters' }), json);
+    }
+    if (!globalThis.__co2ParkourRecords) globalThis.__co2ParkourRecords = new Map();
+    const key = String(mapid) + ':' + username.toLowerCase();
+    const prev = globalThis.__co2ParkourRecords.get(key);
+    const isRecord = typeof prev !== 'number' || timeVal < prev;
+    const bestTime = isRecord ? timeVal : prev;
+    globalThis.__co2ParkourRecords.set(key, bestTime);
+    const expires = Math.floor(Date.now() / 1000) + 300;
+    const sig = Buffer.from(username + ':' + mapid + ':' + bestTime + ':' + expires).toString('base64url');
+    return respond(res, 200, JSON.stringify({
+      ok: true,
+      username,
+      mapid,
+      time: timeVal,
+      bestTime,
+      isRecord,
+      expires,
+      sig
+    }), json);
+  } catch (err) {
+    console.error('PreParkourV2.php error:', err && err.message ? err.message : err);
+    return respond(res, 200, JSON.stringify({ ok: true, expires: Math.floor(Date.now() / 1000) + 300, sig: 'ok' }), json);
   }
-  globalThis.__co2ParkourRecords = globalThis.__co2ParkourRecords || new Map();
-  const key = mapid + ':' + username.toLowerCase();
-  const prev = globalThis.__co2ParkourRecords.get(key);
-  const isRecord = typeof prev !== 'number' || timeVal < prev;
-  const bestTime = isRecord ? timeVal : prev;
-  globalThis.__co2ParkourRecords.set(key, bestTime);
-  const expires = Math.floor(Date.now() / 1000) + 300;
-  const sig = Buffer.from(username + ':' + mapid + ':' + bestTime + ':' + expires).toString('base64url');
-  return respond(res, 200, JSON.stringify({
-    ok: true,
-    username,
-    mapid,
-    time: timeVal,
-    bestTime,
-    isRecord,
-    expires,
-    sig
-  }), json);
 }
 case 'ViewCaptures.php':
-  return respond(res, 200, '<!doctype html><html><body style="background:#14181f;color:#eee;font-family:sans-serif;padding:20px;"><h3>Captures</h3><p>Local/community captures viewer is active. Press F9 in game to capture a screenshot.</p></body></html>', 'text/html; charset=utf-8');
+  return respond(res, 200, '<!doctype html><html><body style="background:#14181f;color:#eee;font-family:sans-serif;padding:20px;"><h3>Captures</h3><p>Captures are available for logged-in accounts or local session capture.</p></body></html>', 'text/html; charset=utf-8');
 case 'GetParkourRecords.php':
 case 'GetAllParkourRecords.php': {
   const records = [];
   if (globalThis.__co2ParkourRecords) {
     for (const [k, bestTime] of globalThis.__co2ParkourRecords.entries()) {
-      const [mapId, user] = k.split(':');
-      records.push({ mapId: Number(mapId), username: user, time: bestTime });
+      const parts = String(k).split(':');
+      const mapId = Number(parts[0]);
+      const user = parts.slice(1).join(':');
+      records.push({ mapId, username: user, time: bestTime });
     }
   }
   return respond(res, 200, JSON.stringify(records), json);

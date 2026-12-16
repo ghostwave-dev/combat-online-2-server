@@ -11840,7 +11840,7 @@ GameManager.prototype._calcYaw = function (_argument1028) {
 };
 GameManager.prototype.StartTakeScreenshot = function () {
   if (true === poki_init) return;
-  if ("Guest" === this.Account.username) return void this.SmartFoxServer.AddChatMessage("You need an account to take game screenshots.");
+  /* allowed for Guest on community server */
   if (true === this.takingScreenshot) return void this.entity.sound.play("Beep");
   this.entity.sound.play("TakeScreenshot");
   this.takingScreenshot = true;
