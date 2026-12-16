@@ -21842,7 +21842,7 @@ SmartFoxServer.prototype.onConnection = function (_argument2005) {
 SmartFoxServer.prototype.onConnectionLost = function (_argument2006) {
   console.log("Disconnection occurred; reason is: " + _argument2006.reason);
   true === this.GameRoot.enabled && ("ban" === _argument2006.reason || "kick" === _argument2006.reason ? this.Menu.script.popup.OpenPopup("ERROR", "YOU'VE BEEN KICKED FROM THE ROOM.") : this.Menu.script.popup.OpenPopup("ERROR", "CONNECTION TO SERVER LOST."));
-  "kick" !== _argument2006.reason && "ban" !== _argument2006.reason || (this.CurrentRoomInfoBanned = this.CurrentRoomInfo, this.Account.LoadGuestInfo());
+  "kick" !== _argument2006.reason && "ban" !== _argument2006.reason || (this.CurrentRoomInfoBanned = this.CurrentRoomInfo, (() => { try { const u = (localStorage.getItem("co2_username") || localStorage.getItem("Username") || "").trim(); if (u && !/^guest\d*$/i.test(u)) return; } catch (_) {} this.Account.LoadGuestInfo(); })());
   this.Disconnect(false);
 };
 SmartFoxServer.prototype.ClearSpammers = function () {
