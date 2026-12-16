@@ -117,8 +117,6 @@
    activeRoom.players=Math.min(activeRoom.capacity,activeRoom.players+1)
    const reservation=pendingJoins.entries().next()
    if(!reservation.done){
-    const gName=reservation.value[1]?.guestUsername||''
-    if(gName){try{window.__co2PendingGuestUsername=gName}catch{}}
     clearTimeout(reservation.value[1].timer)
     pendingJoins.delete(reservation.value[0])
    }
@@ -158,7 +156,7 @@
   if(!/^[0-9a-f]{32}$/i.test(requestId||'')||typeof value.guestEcdhPublicKey!=='string')return
   if(activeRoom.players+pendingJoins.size>=activeRoom.capacity||links.size>=7)return reject('This room is full')
   if(pendingJoins.has(requestId))return
-  const safeGuestName=typeof value.guestUsername==='string'?value.guestUsername.trim().slice(0,32):'';const cleanGuestName=/^guest\d*$/i.test(safeGuestName)?'':safeGuestName;const reservation={guestUsername:cleanGuestName,timer:setTimeout(()=>pendingJoins.delete(requestId),45000)}
+  const reservation={timer:setTimeout(()=>pendingJoins.delete(requestId),45000)}
   pendingJoins.set(requestId,reservation)
   try{
    const pair=await hostKeyPair
@@ -206,7 +204,7 @@
     },count=>{
      if(count&&!sent){
       sent=true
-      let guestUsername='';try{const rawU=(localStorage.getItem('co2_username')||localStorage.getItem('Username')||'').trim().slice(0,32);if(rawU&&!/^guest\d*$/i.test(rawU))guestUsername=rawU}catch{}connection.send(room.signalPubkey,'invite',{kind:'join-request',roomId:room.roomId,requestId,guestEcdhPublicKey,guestUsername})
+      connection.send(room.signalPubkey,'invite',{kind:'join-request',roomId:room.roomId,requestId,guestEcdhPublicKey})
      }
     })
    })
@@ -219,7 +217,7 @@
    url.searchParams.set('room',room.roomId)
    url.hash='group='+group
    try{window.communityP2PRoomId=String(room.roomId)}catch{}
-   if(window.menu&&typeof window.menu.ExecuteJoinFriendRoom==='function'){try{history.replaceState(null,'',url.pathname+url.search+url.hash)}catch{}try{window.dispatchEvent(new CustomEvent('co:p2p-room-joined',{detail:{roomId:room.roomId,group}}))}catch{}}else{location.assign(url.href)}
+   try{history.replaceState(null,'',url.pathname+url.search+url.hash)}catch{}try{window.dispatchEvent(new CustomEvent('co:p2p-room-joined',{detail:{roomId:room.roomId,group}}))}catch{}if(!window.menu||typeof window.menu.ExecuteJoinFriendRoom!=='function'){location.assign(url.href)}
   }finally{
    connection?.close()
   }
