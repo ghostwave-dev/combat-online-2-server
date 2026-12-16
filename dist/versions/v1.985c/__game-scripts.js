@@ -10163,7 +10163,8 @@ FirstPersonMovement.prototype.CheckHealth = function (_argument983) {
   const server = this.SmartFoxServer;
   if (this.dying && !watchingAds && !server.serverReadyToRespawn) {
     this.dyingTime += _argument983;
-    if (this.dyingTime >= 0.1 && server.InGame()) {
+    if (this.dyingTime >= 0.1 && server.InGame() && !this._respawnRequested) {
+      this._respawnRequested = true;
       if (CrazyGames_SDK) server.PressRespawn();else server.SpawnPlayer();
     } else if (this.dyingTime >= 12 && server.sfs?.isConnected && server.sfs.lastJoinedRoom) {
       this.dyingTime = 0;
@@ -10176,7 +10177,7 @@ FirstPersonMovement.prototype.CheckHealth = function (_argument983) {
   this.dyingTime = 0;
   this.health >= 1 && this.health <= 100 ? false === this.crawling && this.CrawMode(true) : this.health <= 0 ? (false === this.thirdPersonMode && (this.AnimationHelper.bend = 0, setTimeout(function () {
     this.AnimationHelper.bend = 0.2;
-  }.bind(this), 100)), this.WeaponManager.RemoveAllWeapons(), this.dying = true, this.dyingTime = 0.05, this.InitialThird(), this.camera.setLocalPosition(0, -0.15, 0), this.posY = -0.15, this.posYmode = -0.15, true === this.GameManager.IsMapEditor() ? setTimeout(function () {
+  }.bind(this), 100)), this.WeaponManager.RemoveAllWeapons(), this._respawnRequested = false, this.dying = true, this.dyingTime = 0.05, this.InitialThird(), this.camera.setLocalPosition(0, -0.15, 0), this.posY = -0.15, this.posYmode = -0.15, true === this.GameManager.IsMapEditor() ? setTimeout(function () {
     this.Respawn();
   }.bind(this), 2500) : (this.SpectKiller && clearTimeout(this.SpectKiller), this.SpectKiller = setTimeout(function () {
     let _value1195 = null;
@@ -10223,6 +10224,7 @@ FirstPersonMovement.prototype.InitialThird = function () {
   this.posYmode = 0.25;
 };
 FirstPersonMovement.prototype.Respawn = function () {
+  this.dying = false; this.dyingTime = 0; this._respawnRequested = false; this.SpectKiller && (clearTimeout(this.SpectKiller), this.SpectKiller = null); this.camera && this.camera.setLocalPosition(0, 0.25, 0); this.posY = 0.25; this.posYmode = 0.25;
   if (this.DisableSendParkour = false, this.thirdPersonMode = this.haveThirdPersonMode, this.GameManager.Respawn(), this.GameManager.currentCheckpoint) {
     let _value1196 = new pc.Vec3(this.GameManager.currentCheckpoint.getPosition().x, this.GameManager.currentCheckpoint.getPosition().y + 1, this.GameManager.currentCheckpoint.getPosition().z),
       _value1197 = this.GameManager.currentCheckpoint.getRotation();
