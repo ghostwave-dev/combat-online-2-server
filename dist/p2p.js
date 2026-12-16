@@ -3,7 +3,7 @@
  const requestedRole=params.get('role')
  const suppliedKey=new URLSearchParams(location.hash.slice(1)).get('group')
  const guest=requestedRole==='guest'
- if(guest)window.returnToP2PHostMenu=()=>{try{const u=(localStorage.getItem('co2_username')||localStorage.getItem('Username')||'').trim();if(u&&!/^guest$/i.test(u))return;}catch{}
+ if(guest)window.returnToP2PHostMenu=()=>{
   const url=new URL('/versions/v1.985c/',location.origin)
   url.searchParams.set('role','host')
   const android=params.get('android')
@@ -122,8 +122,7 @@
    }
    void publishRoom()
   }else if(activeRoom&&packet.t==='exit'){
-   activeRoom.players=Math.max(0,activeRoom.players-1)
-   if(activeRoom.players<=0){closePublishedRoom();activeRoom=null;return}
+   activeRoom.players=Math.max(1,activeRoom.players-1)
    void publishRoom()
   }
  }
@@ -190,7 +189,7 @@
   try{
    const response=await new Promise((resolve,reject)=>{
     let sent=false,settled=false
-    const timer=setTimeout(()=>finish(new Error('This room could not be reached')),7000)
+    const timer=setTimeout(()=>finish(new Error('This room could not be reached')),27000)
     function finish(error,value){
      if(settled)return
      settled=true
@@ -218,7 +217,7 @@
    url.searchParams.set('room',room.roomId)
    url.hash='group='+group
    try{window.communityP2PRoomId=String(room.roomId)}catch{}
-   try{history.replaceState(null,'',url.pathname+url.search+url.hash)}catch{}try{window.dispatchEvent(new CustomEvent('co:p2p-room-joined',{detail:{roomId:room.roomId,group}}))}catch{}if(!window.menu||typeof window.menu.ExecuteJoinFriendRoom!=='function'){location.assign(url.href)}
+   location.assign(url.href)
   }finally{
    connection?.close()
   }
