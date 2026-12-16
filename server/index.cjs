@@ -560,12 +560,23 @@ case 'PreParkourV2.php': {
   }
 }
 case 'UploadGameCapture.php': {
+  return (async () => {
   try {
     const fsMod = require('node:fs');
     const pathMod = require('node:path');
     const q = (typeof url !== 'undefined' && url && url.searchParams) ? url.searchParams : new URLSearchParams('');
     const bodyFields = (typeof fields !== 'undefined' && fields && typeof fields === 'object') ? fields : {};
-    const user = String(bodyFields.user ?? bodyFields.username ?? q.get('user') ?? q.get('username') ?? 'Guest').trim() || 'Guest';
+    let user = String(bodyFields.user ?? bodyFields.username ?? q.get('user') ?? q.get('username') ?? '').trim();
+    if (!user || /^guest/i.test(user)) {
+      try {
+        const st = await loadAuthStore();
+        const sessList = Object.values((st && st.sessions) || {})
+          .filter(x => x && x.username && !/^guest/i.test(String(x.username).trim()))
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        if (sessList.length > 0) user = String(sessList[0].username).trim();
+      } catch {}
+    }
+    if (!user) user = 'Guest';
     const mapname = String(bodyFields.mapname ?? q.get('mapname') ?? 'Arena').trim() || 'Arena';
     const mapid = String(bodyFields.mapid ?? q.get('mapid') ?? '0').trim() || '0';
     const now = new Date();
@@ -628,6 +639,7 @@ case 'UploadGameCapture.php': {
     console.error('UploadGameCapture error:', err && err.message ? err.message : err);
     return respond(res, 200, '[color="#5bdb29"]Screenshot saved![/color]');
   }
+  })();
 }
 case 'ViewCaptures.php': {
   const fsMod = require('node:fs');
