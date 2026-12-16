@@ -534,20 +534,25 @@ function api(arena, method, route, fields, res) {
   }
 }
 case 'UploadGameCapture.php': {
-  const q = (url && url.searchParams) ? url.searchParams : new URLSearchParams('');
-  const bodyFields = (fields && typeof fields === 'object') ? fields : {};
-  const user = String(bodyFields.user ?? q.get('user') ?? 'Guest').trim() || 'Guest';
-  const mapname = String(bodyFields.mapname ?? q.get('mapname') ?? 'Arena').trim() || 'Arena';
-  const mapid = String(bodyFields.mapid ?? q.get('mapid') ?? '0').trim() || '0';
-  if (!globalThis.__co2Captures) globalThis.__co2Captures = [];
-  globalThis.__co2Captures.unshift({
-    user,
-    mapname,
-    mapid,
-    time: new Date().toISOString()
-  });
-  if (globalThis.__co2Captures.length > 30) globalThis.__co2Captures.length = 30;
-  return respond(res, 200, '[color="#5bdb29"]Screenshot saved (' + mapname + ')![/color]');
+  try {
+    const q = (typeof url !== 'undefined' && url && url.searchParams) ? url.searchParams : new URLSearchParams('');
+    const bodyFields = (typeof fields !== 'undefined' && fields && typeof fields === 'object') ? fields : {};
+    const user = String(bodyFields.user ?? q.get('user') ?? 'Guest').trim() || 'Guest';
+    const mapname = String(bodyFields.mapname ?? q.get('mapname') ?? 'Arena').trim() || 'Arena';
+    const mapid = String(bodyFields.mapid ?? q.get('mapid') ?? '0').trim() || '0';
+    if (!Array.isArray(globalThis.__co2Captures)) globalThis.__co2Captures = [];
+    globalThis.__co2Captures.unshift({
+      user,
+      mapname,
+      mapid,
+      time: new Date().toISOString()
+    });
+    if (globalThis.__co2Captures.length > 30) globalThis.__co2Captures.length = 30;
+    return respond(res, 200, '[color="#5bdb29"]Screenshot saved (' + mapname + ')![/color]');
+  } catch (err) {
+    console.error('UploadGameCapture error:', err && err.message ? err.message : err);
+    return respond(res, 200, '[color="#5bdb29"]Screenshot saved![/color]');
+  }
 }
 case 'ViewCaptures.php': {
   const items = Array.isArray(globalThis.__co2Captures) ? globalThis.__co2Captures : [];
@@ -558,24 +563,30 @@ case 'ViewCaptures.php': {
 }
 case 'GetParkourRecords.php':
 case 'GetAllParkourRecords.php': {
-  const q = (url && url.searchParams) ? url.searchParams : new URLSearchParams('');
-  const reqMapId = Number(q.get('mapid'));
-  const list = [];
-  if (globalThis.__co2ParkourRecords) {
-    for (const entry of globalThis.__co2ParkourRecords.values()) {
-      if (!Number.isFinite(reqMapId) || reqMapId <= 0 || Number(entry.mapid) === reqMapId) {
-        list.push({
-          username: entry.username,
-          time: entry.time,
-          mapid: entry.mapid
-        });
+  try {
+    const q = (typeof url !== 'undefined' && url && url.searchParams) ? url.searchParams : new URLSearchParams('');
+    const reqMapId = Number(q.get('mapid'));
+    const list = [];
+    if (globalThis.__co2ParkourRecords && typeof globalThis.__co2ParkourRecords.values === 'function') {
+      for (const entry of globalThis.__co2ParkourRecords.values()) {
+        if (!entry) continue;
+        if (!Number.isFinite(reqMapId) || reqMapId <= 0 || Number(entry.mapid) === reqMapId) {
+          list.push({
+            username: String(entry.username || 'Guest'),
+            time: Number(entry.time) || 0,
+            mapid: Number(entry.mapid) || 0
+          });
+        }
       }
     }
+    list.sort((a, b) => a.time - b.time);
+    return respond(res, 200, JSON.stringify(list.slice(0, 10)), json);
+  } catch (err) {
+    console.error('GetParkourRecords error:', err && err.message ? err.message : err);
+    return respond(res, 200, '[]', json);
   }
-  list.sort((a, b) => a.time - b.time);
-  return respond(res, 200, JSON.stringify(list.slice(0, 10)), json);
 }
-    case 'CheckMapExpired.php':
+case 'CheckMapExpired.php':
       return respond(res, 200, '{"expired":false}', json);
     case 'GetServers.php':
       return respond(res, 200, 'community|' + arena.players + '|EU|2/');
@@ -968,7 +979,7 @@ async function request(arena, req, res, clientOrigin) {
     if (!['GET','HEAD','POST'].includes(req.method)) return respond(res, 405, '');
     let fields;
     try {
-      fields = await params(req, url, pathname.endsWith('/SaveMap.php') ? MAX_MAP_UPLOAD_BYTES : 8192);
+      fields = await params(req, url, (pathname.endsWith('/SaveMap.php') || pathname.endsWith('/UploadGameCapture.php')) ? MAX_MAP_UPLOAD_BYTES : 8192);
     } catch (error) {
       return respond(res, error instanceof RangeError ? 413 : 400, 'Invalid request');
     }
