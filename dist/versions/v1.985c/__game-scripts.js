@@ -20949,7 +20949,7 @@ SmartFoxServer.prototype.__co2OwnConnPing = function () {
   setInterval(async () => {
     try {
       const t0 = performance.now();
-      await fetch(window.location.origin + '/healthz', { cache: 'no-store' }).catch(() => fetch('/content/_PHP/GetXP.php', { method: 'HEAD', cache: 'no-store' }));
+      await fetch('/content/_PHP/GetXP.php', { method: 'POST', cache: 'no-store', body: 'name=' + encodeURIComponent(localStorage.getItem('co2_username') || '') });
       let rawMs = Math.round(performance.now() - t0);
       if (!Number.isFinite(rawMs) || rawMs < 1) rawMs = 12;
       if (rawMs > 999) rawMs = 999;
