@@ -20994,8 +20994,9 @@ SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argum
     var _value2161 = this.app.assets.find(_value2160.toLowerCase() + ".png", "texture");
     _value2161 && _value2161.resource && (_value2153.element.enabled = true, _value2153.element.texture = _value2161.resource);
   }
-  var __accName = (localStorage.getItem("co2_username") || localStorage.getItem("username") || "").trim();
-  _value2154.element.text = (/^guest\d*$/i.test(_argument1929.name) && __accName && !/^guest\d*$/i.test(__accName)) ? __accName : _argument1929.name;
+  var __accName = (localStorage.getItem("co2_username") || localStorage.getItem("Username") || localStorage.getItem("username") || "").trim();
+  var __isSelf = !!(this.sfs && this.sfs.mySelf && _argument1929.id === this.sfs.mySelf.id);
+  _value2154.element.text = (__isSelf && /^guest\d*$/i.test(_argument1929.name) && __accName && !/^guest\d*$/i.test(__accName)) ? __accName : _argument1929.name;
   var _value2162 = 0;
   _argument1929.containsVariable("Kills") && (_value2162 = _argument1929.getVariable("Kills").value);
   _value2155.element.text = _value2162;
