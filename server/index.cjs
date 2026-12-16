@@ -566,7 +566,6 @@ case 'UploadGameCapture.php': {
     const q = (typeof url !== 'undefined' && url && url.searchParams) ? url.searchParams : new URLSearchParams('');
     const bodyFields = (typeof fields !== 'undefined' && fields && typeof fields === 'object') ? fields : {};
     const user = String(bodyFields.user ?? q.get('user') ?? '').trim();
-    const password = String(bodyFields.password ?? q.get('password') ?? '').trim();
     if (!user || /^guest/i.test(user)) {
       return respond(res, 403, 'You need an account to take game screenshots.');
     }
