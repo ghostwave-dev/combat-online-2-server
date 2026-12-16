@@ -20070,11 +20070,6 @@ ScreenshotScript.prototype.initialize = function () {
   }, this);
 };
 ScreenshotScript.prototype.TakeScreenshot = function (_argument1858, _argument1859) {
-  var _acc = (this.app && this.app.root && this.app.root.findByName("GameManager") && this.app.root.findByName("GameManager").script && this.app.root.findByName("GameManager").script.gameManager && this.app.root.findByName("GameManager").script.gameManager.Account) || null;
-  if (!_acc || !_acc.username || /^guest/i.test(String(_acc.username).trim())) {
-    if (typeof alert === "function") alert("You need an account to take game screenshots.");
-    return;
-  }
   this.cameraEntity.setPosition(_argument1858);
   this.cameraEntity.setRotation(_argument1859);
   this.triggerScreenshot = true;
