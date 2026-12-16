@@ -584,7 +584,7 @@ case 'UploadGameCapture.php': {
         if (sessList.length > 0) user = String(sessList[0].username).trim();
       } catch {}
     }
-    if (!user) user = 'Guest';
+    if (!user) user = 'Player';
     const mapname = String(bodyFields.mapname ?? q.get('mapname') ?? 'Arena').trim() || 'Arena';
     const mapid = String(bodyFields.mapid ?? q.get('mapid') ?? '0').trim() || '0';
     const now = new Date();
@@ -612,7 +612,7 @@ case 'UploadGameCapture.php': {
         if (sessList.length > 0) user = String(sessList[0].username).trim();
       } catch {}
     }
-    if (!user) user = 'Guest';
+    if (!user) user = 'Player';
     }
     const capDir = pathMod.join(dataDir, 'captures');
     const storePath = pathMod.join(dataDir, 'captures.json');
@@ -692,7 +692,7 @@ case 'ViewCaptures.php': {
         const whenText = esc(c.formattedDate || c.time || '');
         return '<div style="background:#1a202c;border:1px solid #2d3748;border-radius:10px;padding:14px;margin-bottom:16px;max-width:500px;">'
           + imgTag
-          + '<div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:4px;">Player: ' + esc(c.user) + '</div>'
+          + '<div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:4px;">Player: ' + esc((!c.user || /^guest$/i.test(String(c.user).trim())) ? 'Player' : c.user) + '</div>'
           + '<div style="font-size:14px;color:#cbd5e1;margin-bottom:4px;">Map: ' + esc(c.mapname) + ' (ID ' + esc(c.mapid) + ')</div>'
           + '<div style="font-size:13px;color:#94a3b8;">Date &amp; time: ' + whenText + '</div>'
           + '</div>';
