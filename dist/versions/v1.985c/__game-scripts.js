@@ -48867,22 +48867,33 @@ try {
     if (!roomId) return result;
     window.communityP2PRoomId = '';
         let attempts = 0;
-    const joinRoom = () => {
-      if (this.InGameResourcesDownloaded !== true || !this.SmartFoxServer || (typeof window.isP2PChannelReady === 'function' && !window.isP2PChannelReady())) {
-        attempts++;
-        if (attempts >= 40) {
-          this.communityP2PJoinTimer = null;
-          console.error('P2P guest startup timed out before game assets loaded');
-          this.Popup.OpenPopup('ROOM UNAVAILABLE', 'Unable to start the match. Please try again.');
-          return;
-        }
-        this.communityP2PJoinTimer = setTimeout(joinRoom, 250);
-        return;
-      }
-      this.communityP2PJoinTimer = null;
-      const id = Number(roomId);
-      this.SmartFoxServer.TryJoinRoom({_id:id, id, ip:'community', isPasswordProtected:false});
-    };
+let finished = false;
+const stopJoin = () => {
+  finished = true;
+  if (this.communityP2PJoinTimer) {
+    clearTimeout(this.communityP2PJoinTimer);
+    this.communityP2PJoinTimer = null;
+  }
+};
+const joinRoom = () => {
+  if (finished) return;
+  const channelReady = typeof window.isP2PChannelReady !== 'function' || window.isP2PChannelReady();
+  const assetsReady = this.InGameResourcesDownloaded === true || attempts >= 16;
+  if (!this.SmartFoxServer || !channelReady || !assetsReady) {
+    attempts++;
+    if (attempts >= 120) {
+      stopJoin();
+      console.warn('P2P guest startup timed out before game assets loaded');
+      this.Popup?.OpenPopup?.('ROOM UNAVAILABLE', 'Unable to start the match. Please try again.');
+      return;
+    }
+    this.communityP2PJoinTimer = setTimeout(joinRoom, 250);
+    return;
+  }
+  stopJoin();
+  const id = Number(roomId);
+  this.SmartFoxServer.TryJoinRoom({_id:id, id, ip:'community', isPasswordProtected:false});
+};
     this.communityP2PJoinTimer = setTimeout(joinRoom, 0);
     return result;
   };
