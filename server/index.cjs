@@ -565,7 +565,8 @@ case 'UploadGameCapture.php': {
     const pathMod = require('node:path');
     const q = (typeof url !== 'undefined' && url && url.searchParams) ? url.searchParams : new URLSearchParams('');
     const bodyFields = (typeof fields !== 'undefined' && fields && typeof fields === 'object') ? fields : {};
-    const user = String(bodyFields.user ?? q.get('user') ?? '').trim();
+    const user = String(bodyFields.user ?? bodyFields.username ?? q.get('user') ?? q.get('username') ?? '').trim();
+console.log('[UploadGameCapture] user:', JSON.stringify(user), 'fieldKeys:', Object.keys(bodyFields), 'query:', q.toString());
     if (!user || /^guest/i.test(user)) {
           return respond(res, 403, 'You need an account to take game screenshots.');
         }
