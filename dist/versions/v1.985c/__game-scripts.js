@@ -23345,6 +23345,25 @@ SmartFoxServer.prototype.secondsToDateHours = function (_argument2182) {
   return _value2652 < 10 && (_value2652 = "0" + _value2652), _value2653 < 10 && (_value2653 = "0" + _value2653), _value2651 > 0 ? _value2651 + ":" + _value2652 + ":" + _value2653 : _value2652 + ":" + _value2653;
 };
 SmartFoxServer.prototype.onLogout = function (_argument2183) {};
+function setSeamlessJoinCover(active) {
+try {
+let el = document.getElementById('__coSeamlessJoinCover');
+if (active) {
+  if (!el) {
+    el = document.createElement('div');
+    el.id = '__coSeamlessJoinCover';
+    el.style.cssText = 'position:fixed;inset:0;z-index:999999;background:#111317;display:flex;align-items:center;justify-content:center;color:#f3f4f6;font:600 15px/1.4 sans-serif;letter-spacing:.04em;';
+    el.textContent = 'JOINING ROOM...';
+    (document.body || document.documentElement).appendChild(el);
+  } else {
+    el.style.display = 'flex';
+  }
+} else if (el) {
+  el.style.display = 'none';
+}
+} catch {}
+}
+window.setSeamlessJoinCover = setSeamlessJoinCover;
 SmartFoxServer.prototype.onLogin = function (_argument2184) {
   if ("QuickPlay" === this.ConnectMode) return this.sfs.send({
     t: "quick"
@@ -48509,24 +48528,7 @@ window.COMMUNITY_ORIGIN = "";
       }
     } catch {}
   };
-  function setSeamlessJoinCover(active) {
-try {
-  let el = document.getElementById('__coSeamlessJoinCover');
-  if (active) {
-    if (!el) {
-      el = document.createElement('div');
-      el.id = '__coSeamlessJoinCover';
-      el.style.cssText = 'position:fixed;inset:0;z-index:999999;background:#111317;display:flex;align-items:center;justify-content:center;color:#f3f4f6;font:600 15px/1.4 sans-serif;letter-spacing:.04em;';
-      el.textContent = 'JOINING ROOM...';
-      (document.body || document.documentElement).appendChild(el);
-    } else {
-      el.style.display = 'flex';
-    }
-  } else if (el) {
-    el.style.display = 'none';
-  }
-} catch {}
-}
+
 window.addEventListener('co:p2p-room-joined', function (ev) {
 setSeamlessJoinCover(true);
     try {
