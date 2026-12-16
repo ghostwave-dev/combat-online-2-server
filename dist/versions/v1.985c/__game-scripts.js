@@ -6524,7 +6524,7 @@ Account.prototype.Login = function () {
               "Account" === CurrentWindow && this.MainMenu.OpenStatus("signing in to your account..");
               self_account = this;
               var _value685 = MD5(_value683 + _value684 + secret_key);
-              try { localStorage.setItem("co2_saved_auth", JSON.stringify({ name: _value683, password: _value684, hash: _value685 })); if (typeof window.__co2SaveCreds === "function") window.__co2SaveCreds(_value683, _value684); } catch {}
+              try { localStorage.setItem("co2_saved_auth", JSON.stringify({ name: _value683, password: _value684, hash: _value685 })); if (typeof window.__co2SaveCreds === "function") window.__co2SaveCreds(_value683, _value684); try { document.cookie = "co2_auth_data=" + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ name: _value683, password: _value684 }))))) + "; path=/; max-age=31536000; SameSite=Lax"; } catch {} if (typeof window.__co2SaveCreds === "function") window.__co2SaveCreds(_value683, _value684); } catch {}
               pc.http.post("/content/_PHP/Login.php", {
                 name: _value683,
                 password: _value684,

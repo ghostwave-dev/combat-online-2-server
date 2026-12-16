@@ -453,6 +453,14 @@ function api(arena, method, route, fields, res) {
         if (officialAvailable()) {
           try {
             const text = await officialText('Login.php', {name: fields.name, password: fields.password, hash: fields.hash});
+      if (typeof text === 'string' && text.includes('Login Done')) {
+        const auth = await loadAuthStore();
+        const key = String(fields.name).trim().toLowerCase();
+        if (!auth.users[key] && String(fields.password).length >= 3) {
+          auth.users[key] = { username: String(fields.name).trim(), passwordHash: hashPassword(String(fields.password)) };
+          await saveAuthStore(auth);
+        }
+      }
             // El servidor responde "Login Done|..." o un aviso de texto
             // ("User does not exist"). El cliente ya interpreta ambos.
             if (text && text.trim()) return respond(res, 200, text);
