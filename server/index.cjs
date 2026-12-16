@@ -428,6 +428,7 @@ function buildLoginDone(username, token, stats) {
 function api(arena, method, route, fields, res) {
   switch (route) {
     case 'Ranking.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       if (!officialAvailable()) return respond(res, 503, 'Official ranking unavailable.');
       return (async () => {
@@ -462,6 +463,7 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'SaveMap.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       const required = ['user', 'password', 'id', 'MapName', 'GameMode', 'MapSettings', 'MapObjects', 'ObjectsCount', 'hash'];
       if (required.some(key => typeof fields[key] !== 'string' && typeof fields[key] !== 'number')) {
@@ -543,6 +545,7 @@ function api(arena, method, route, fields, res) {
       return respond(res, ...localMap(fields));
     }
     case 'Register.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       return (async () => {
         try {
@@ -563,6 +566,7 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'Login.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       return (async () => {
         try {
@@ -598,6 +602,7 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'GetXP.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       return (async () => {
         try {
@@ -612,6 +617,7 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'GetXP.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       return (async () => {
         try {
@@ -626,6 +632,7 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'SearchPlayer.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       return (async () => {
         try {
@@ -658,6 +665,7 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'GetUserInfo.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       return (async () => {
         try {
@@ -700,6 +708,7 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'SearchPlayer.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       return (async () => {
         try {
@@ -732,6 +741,7 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'GetUserInfo.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       return (async () => {
         try {
@@ -791,6 +801,7 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'SearchPlayer.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       return (async () => {
         try {
@@ -823,6 +834,7 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'GetUserInfo.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       return (async () => {
         try {
