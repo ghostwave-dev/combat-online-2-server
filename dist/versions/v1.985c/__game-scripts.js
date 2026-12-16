@@ -5416,7 +5416,8 @@ MainMenu.prototype.CreateEvent = function (_argument444, _argument445, _argument
   this.RoomInfoWindowCreateEventStatus.enabled = false;
   _flag12 && (this.RoomInfoWindowCreateEventBtn.enabled = true, this.SetInteractable(this.RoomInfoWindowCreateEventBtn.element, false));
   let _value565 = function (_argument447) {
-    pc.http.post("/content/_PHP/CreateEvent.php", {
+    if (typeof _CurrentId === 'undefined' || _CurrentId === null || String(_CurrentId).trim() === '' || String(_CurrentId) === 'undefined') return;
+      pc.http.post("/content/_PHP/CreateEvent.php", {
       Mode: _argument444,
       username: _username5,
       password: _user_password5,

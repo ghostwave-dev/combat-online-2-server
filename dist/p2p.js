@@ -55,7 +55,24 @@ if(guest)window.returnToP2PHostMenu=()=>{
    catch(error){console.warn('Could not persist the room ban identity',error.message)}
   }
  }
- const autoRoom=params.get('room')
+ try{
+const curRoom=params.get('room');
+const curGroup=/^[A-F0-9]{32}$/i.test(suppliedKey||'')?suppliedKey:'';
+if(guest&&/^[1-9]\d{0,11}$/.test(curRoom||''))sessionStorage.setItem('co2_p2p_room',curRoom);
+if(guest&&curGroup)sessionStorage.setItem('co2_p2p_group',curGroup);
+if(guest&&!curRoom){
+const savedRoom=sessionStorage.getItem('co2_p2p_room');
+if(/^[1-9]\d{0,11}$/.test(savedRoom||'')){
+params.set('role','guest');
+params.set('room',savedRoom);
+const nextUrl=location.pathname+'?'+params.toString()+(curGroup?'#group='+curGroup:location.hash);
+if(typeof history!=='undefined'&&typeof history.replaceState==='function'){
+ history.replaceState(null,'',nextUrl);
+}
+}
+}
+}catch{}
+const autoRoom=params.get('room')||(()=>{try{return sessionStorage.getItem('co2_p2p_room')||''}catch{return ''}})()
  if(guest&&/^[1-9]\d{0,11}$/.test(autoRoom||''))window.communityP2PRoomId=autoRoom
  const links=new Map(),pendingJoins=new Map()
  const fragmentSize=4000,maxRelayPacket=4*1024*1024,maxRelayQueue=8*1024*1024
