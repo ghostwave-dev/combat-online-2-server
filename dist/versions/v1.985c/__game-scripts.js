@@ -23353,7 +23353,8 @@ SmartFoxServer.prototype.onLogin = function (_argument2184) {
     if ("JoinRoom" === this.ConnectMode) {
       let __coRetry = 0;
       const __tryJoin = () => {
-        if (!this.RoomId && typeof RoomCode !== 'undefined' && RoomCode) this.RoomId = RoomCode;
+        const __p2pRoom = (typeof window !== 'undefined' && window.communityP2PRoomId) ? String(window.communityP2PRoomId) : '';
+        if (!this.RoomId) this.RoomId = ((typeof RoomCode !== 'undefined' && RoomCode) ? String(RoomCode) : __p2pRoom) || null;
         let _value2654 = this.sfs && this.sfs.getRoomById ? this.sfs.getRoomById(this.RoomId) : null;
         if (!_value2654 && this.sfs && this.sfs.roomManager && typeof this.sfs.roomManager.getRoomList === 'function') {
           const __targetId = String(this.RoomId || (typeof RoomCode !== 'undefined' ? RoomCode : '') || '');
