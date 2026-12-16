@@ -585,6 +585,18 @@ case 'UploadGameCapture.php': {
       + ' ' + pad(now.getUTCHours()) + ':' + pad(now.getUTCMinutes()) + ':' + pad(now.getUTCSeconds()) + ' UTC';
 
     const dataDir = pathMod.join(process.cwd(), 'data');
+    const lastPlayerPath = pathMod.join(dataDir, 'last_player.json');
+    if (user && !/^guest/i.test(user)) {
+      try { fsMod.writeFileSync(lastPlayerPath, JSON.stringify({ user, updatedAt: Date.now() }), 'utf8'); } catch {}
+    } else {
+      try {
+        if (fsMod.existsSync(lastPlayerPath)) {
+          const lp = JSON.parse(fsMod.readFileSync(lastPlayerPath, 'utf8'));
+          if (lp && lp.user && !/^guest/i.test(String(lp.user).trim())) user = String(lp.user).trim();
+        }
+      } catch {}
+      if (!user || /^guest/i.test(user)) user = 'Player';
+    }
     const capDir = pathMod.join(dataDir, 'captures');
     const storePath = pathMod.join(dataDir, 'captures.json');
     fsMod.mkdirSync(capDir, { recursive: true });

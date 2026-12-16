@@ -6397,7 +6397,82 @@ Account.prototype.LoginWithCrazyGames = function (_argument608) {
     _value678(_argument618);
   });
 };
-var islogging = 0,
+
+(function installAlwaysAutoLoginNoGuest() {
+if (window.__co2AlwaysAutoLogin) return;
+window.__co2AlwaysAutoLogin = true;
+
+function saveCreds(name, password) {
+try {
+  if (!name || !password || /^guest/i.test(String(name).trim())) return;
+  const cleanName = String(name).trim();
+  const payload = JSON.stringify({ name: cleanName, password: String(password) });
+  localStorage.setItem('co2_saved_auth', payload);
+  localStorage.setItem('co2_username', cleanName);
+  localStorage.setItem('Username', cleanName);
+  document.cookie = 'co2_auth_data=' + encodeURIComponent(btoa(unescape(encodeURIComponent(payload)))) + '; path=/; max-age=31536000; SameSite=Lax';
+} catch {}
+}
+
+function loadCreds() {
+try {
+  let raw = localStorage.getItem('co2_saved_auth');
+  if (!raw && document.cookie) {
+    const m = document.cookie.match(/(?:^|;\s*)co2_auth_data=([^;]+)/);
+    if (m && m[1]) {
+      raw = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));
+      localStorage.setItem('co2_saved_auth', raw);
+    }
+  }
+  if (!raw) return null;
+  const d = JSON.parse(raw);
+  if (!d || !d.name || !d.password || /^guest/i.test(String(d.name).trim())) return null;
+  return d;
+} catch { return null; }
+}
+
+window.__co2SaveCreds = saveCreds;
+
+let inflight = false;
+function runAutoLogin() {
+try {
+  const creds = loadCreds();
+  if (!creds) return;
+  const gmObj = (typeof pc !== 'undefined' && pc && pc.app && pc.app.root) ? pc.app.root.findByName('GameManager') : null;
+  const gm = gmObj && gmObj.script && gmObj.script.gameManager;
+  const acc = (gm && gm.Account) || (typeof self_account !== 'undefined' ? self_account : null);
+  if (!acc || typeof acc.LoginProcess !== 'function') return;
+  if (acc.username && String(acc.username).trim() === creds.name && !/^guest/i.test(String(acc.username).trim())) {
+    return;
+  }
+  if (inflight) return;
+  inflight = true;
+  const hashVal = (typeof MD5 === 'function' && typeof secret_key !== 'undefined')
+    ? MD5(creds.name + creds.password + secret_key)
+    : '';
+  pc.http.post('/content/_PHP/Login.php', {
+    name: creds.name,
+    password: creds.password,
+    hash: hashVal
+  }, function (err, res) {
+    inflight = false;
+    if (!err && typeof res === 'string' && res.includes('Login Done')) {
+      if (typeof self_account === 'undefined' || !self_account) self_account = acc;
+      acc.username = creds.name;
+      acc.user_password = creds.password;
+      acc.LoginProcess(res);
+      if (typeof acc.UpdateProfileInfo === 'function') acc.UpdateProfileInfo();
+    }
+  });
+} catch { inflight = false; }
+}
+
+document.addEventListener('DOMContentLoaded', () => setTimeout(runAutoLogin, 250));
+window.addEventListener('load', () => setTimeout(runAutoLogin, 400));
+setInterval(runAutoLogin, 1200);
+})();
+
+var islogging = 0;
   iscountry = 0,
   isLogging = false,
   alredyLogin = false;
@@ -6449,7 +6524,7 @@ Account.prototype.Login = function () {
               "Account" === CurrentWindow && this.MainMenu.OpenStatus("signing in to your account..");
               self_account = this;
               var _value685 = MD5(_value683 + _value684 + secret_key);
-              try { localStorage.setItem("co2_saved_auth", JSON.stringify({ name: _value683, password: _value684, hash: _value685 })); } catch {}
+              try { localStorage.setItem("co2_saved_auth", JSON.stringify({ name: _value683, password: _value684, hash: _value685 })); if (typeof window.__co2SaveCreds === "function") window.__co2SaveCreds(_value683, _value684); } catch {}
               pc.http.post("/content/_PHP/Login.php", {
                 name: _value683,
                 password: _value684,
