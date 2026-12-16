@@ -422,7 +422,7 @@ async function saveAuthStore(store) {
 
 function buildLoginDone(username, token, stats) {
   const st = stats || { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
-  return ['Login Done', '1', 'player', username, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp, token].join('|');
+  return ['Login Done', '1', 'player', username, '', String(st.kills ?? 0), String(st.deaths ?? 0), String(st.xp ?? 0), 'INT', 'GLOBAL', 'false', 'false', '', '0', '0', '0', String(st.pp ?? 0), String(st.zp ?? 0), String(st.sp ?? 0), String(st.vp ?? 0), token].join('|');
 }
 
 function api(arena, method, route, fields, res) {
@@ -721,6 +721,10 @@ case 'ViewCaptures.php': {
           const key = name.toLowerCase();
           if (store.users[key]) return respond(res, 200, 'Duplicate entry');
           store.users[key] = { username: name, passwordHash: hashPassword(password) };
+      if (!store.stats || typeof store.stats !== 'object') store.stats = {};
+      if (!store.stats[key]) {
+        store.stats[key] = { kills: 0, deaths: 0, xp: 0, pp: 0, zp: 0, sp: 0, vp: 0 };
+      }
           await saveAuthStore(store);
           return respond(res, 200, 'Success');
         } catch (err) {
@@ -742,6 +746,10 @@ case 'ViewCaptures.php': {
           if (!verifyPassword(password, user.passwordHash)) return respond(res, 200, 'Password is incorrect');
           const token = crypto.randomBytes(24).toString('hex');
           store.sessions[token] = { username: user.username, updatedAt: Date.now() };
+      if (!store.stats || typeof store.stats !== 'object') store.stats = {};
+      if (!store.stats[name.toLowerCase()]) {
+        store.stats[name.toLowerCase()] = { kills: 0, deaths: 0, xp: 0, pp: 0, zp: 0, sp: 0, vp: 0 };
+      }
           await saveAuthStore(store);
           return respond(res, 200, buildLoginDone(user.username, token, getUserStats(store, user.username)));
         } catch (err) {
