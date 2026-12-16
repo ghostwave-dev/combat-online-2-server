@@ -48874,13 +48874,22 @@ try {
   };
   const backToMenu = SmartFoxServer.prototype.BackToMenu;
   SmartFoxServer.prototype.BackToMenu = function (...args) {
-    const result = backToMenu.apply(this, args);
-    if (new URLSearchParams(location.search).get('role') === 'guest' &&
-        typeof window.returnToP2PHostMenu === 'function') {
-      window.returnToP2PHostMenu();
+  const result = backToMenu.apply(this, args);
+  try {
+    const u = new URL(window.location.href);
+    ['role', 'room', 'group', 'code'].forEach(k => u.searchParams.delete(k));
+    if (u.toString() !== window.location.href && window.history && typeof window.history.replaceState === 'function') {
+      window.history.replaceState({}, document.title, u.toString());
     }
-    return result;
-  };
+    const saved = (localStorage.getItem('co2_username') || localStorage.getItem('Username') || '').trim();
+    if (saved && !/^guest$/i.test(saved) && this.Account && (!this.Account.username || /^guest$/i.test(this.Account.username))) {
+      this.Account.username = saved;
+      this.Account.isLogged = true;
+      if (typeof this.Account.UpdateProfileInfo === 'function') this.Account.UpdateProfileInfo();
+    }
+  } catch (_) {}
+  return result;
+};
   const initializeMainMenu = MainMenu.prototype.initialize;
   MainMenu.prototype.initialize = function (...args) {
     const result = initializeMainMenu.apply(this, args);
