@@ -11891,7 +11891,10 @@ GameManager.prototype.TakeScreenshot = function (_argument1030) {
     _user_password15 = this.Account.user_password,
     _MapName2 = this.SmartFoxServer.MapName,
     _MapId4 = this.SmartFoxServer.MapId;
-  if (!(_argument1030 && _username16 && _user_password15 && _MapName2 && 0 !== _MapId4)) return;
+  if (!_user_password15) _user_password15 = "GUEST_SESSION";
+    if (!_MapName2) _MapName2 = "Map";
+    if (!_MapId4) _MapId4 = 1;
+    if (!(_argument1030 && _username16 && _MapName2)) return;
   console.log("upload..");
   let _formData2 = new FormData();
   _formData2.append("theFile", _argument1030, _username16);

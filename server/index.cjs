@@ -506,10 +506,16 @@ function api(arena, method, route, fields, res) {
     }
     if (!globalThis.__co2ParkourRecords) globalThis.__co2ParkourRecords = new Map();
     const key = String(mapid) + ':' + username.toLowerCase();
-    const prev = globalThis.__co2ParkourRecords.get(key);
-    const isRecord = typeof prev !== 'number' || timeVal < prev;
-    const bestTime = isRecord ? timeVal : prev;
-    globalThis.__co2ParkourRecords.set(key, bestTime);
+    const prevEntry = globalThis.__co2ParkourRecords.get(key);
+    const prevTime = prevEntry ? prevEntry.time : Infinity;
+    const isRecord = timeVal < prevTime;
+    const bestTime = isRecord ? timeVal : prevTime;
+    globalThis.__co2ParkourRecords.set(key, {
+      mapid,
+      username,
+      time: bestTime,
+      updatedAt: Date.now()
+    });
     const expires = Math.floor(Date.now() / 1000) + 300;
     const sig = Buffer.from(username + ':' + mapid + ':' + bestTime + ':' + expires).toString('base64url');
     return respond(res, 200, JSON.stringify({
@@ -527,20 +533,47 @@ function api(arena, method, route, fields, res) {
     return respond(res, 200, JSON.stringify({ ok: true, expires: Math.floor(Date.now() / 1000) + 300, sig: 'ok' }), json);
   }
 }
-case 'ViewCaptures.php':
-  return respond(res, 200, '<!doctype html><html><body style="background:#14181f;color:#eee;font-family:sans-serif;padding:20px;"><h3>Captures</h3><p>Captures are available for logged-in accounts or local session capture.</p></body></html>', 'text/html; charset=utf-8');
+case 'UploadGameCapture.php': {
+  const q = (url && url.searchParams) ? url.searchParams : new URLSearchParams('');
+  const bodyFields = (fields && typeof fields === 'object') ? fields : {};
+  const user = String(bodyFields.user ?? q.get('user') ?? 'Guest').trim() || 'Guest';
+  const mapname = String(bodyFields.mapname ?? q.get('mapname') ?? 'Arena').trim() || 'Arena';
+  const mapid = String(bodyFields.mapid ?? q.get('mapid') ?? '0').trim() || '0';
+  if (!globalThis.__co2Captures) globalThis.__co2Captures = [];
+  globalThis.__co2Captures.unshift({
+    user,
+    mapname,
+    mapid,
+    time: new Date().toISOString()
+  });
+  if (globalThis.__co2Captures.length > 30) globalThis.__co2Captures.length = 30;
+  return respond(res, 200, '[color="#5bdb29"]Screenshot saved (' + mapname + ')![/color]');
+}
+case 'ViewCaptures.php': {
+  const items = Array.isArray(globalThis.__co2Captures) ? globalThis.__co2Captures : [];
+  const rows = items.length
+    ? items.map(c => '<li><b>' + c.user + '</b> — ' + c.mapname + ' (ID ' + c.mapid + ') <small>' + c.time + '</small></li>').join('')
+    : '<li>No screenshots uploaded yet in this server session. Press F9 or use the camera button in-game.</li>';
+  return respond(res, 200, '<!doctype html><html><body style="background:#14181f;color:#eee;font-family:sans-serif;padding:20px;"><h3>Captures</h3><ul>' + rows + '</ul></body></html>', 'text/html; charset=utf-8');
+}
 case 'GetParkourRecords.php':
 case 'GetAllParkourRecords.php': {
-  const records = [];
+  const q = (url && url.searchParams) ? url.searchParams : new URLSearchParams('');
+  const reqMapId = Number(q.get('mapid'));
+  const list = [];
   if (globalThis.__co2ParkourRecords) {
-    for (const [k, bestTime] of globalThis.__co2ParkourRecords.entries()) {
-      const parts = String(k).split(':');
-      const mapId = Number(parts[0]);
-      const user = parts.slice(1).join(':');
-      records.push({ mapId, username: user, time: bestTime });
+    for (const entry of globalThis.__co2ParkourRecords.values()) {
+      if (!Number.isFinite(reqMapId) || reqMapId <= 0 || Number(entry.mapid) === reqMapId) {
+        list.push({
+          username: entry.username,
+          time: entry.time,
+          mapid: entry.mapid
+        });
+      }
     }
   }
-  return respond(res, 200, JSON.stringify(records), json);
+  list.sort((a, b) => a.time - b.time);
+  return respond(res, 200, JSON.stringify(list.slice(0, 10)), json);
 }
     case 'CheckMapExpired.php':
       return respond(res, 200, '{"expired":false}', json);
