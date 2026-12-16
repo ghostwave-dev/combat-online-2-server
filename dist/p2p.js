@@ -3,7 +3,7 @@
  const requestedRole=params.get('role')
  const suppliedKey=new URLSearchParams(location.hash.slice(1)).get('group')
  const guest=requestedRole==='guest'
- if(guest)window.returnToP2PHostMenu=()=>{
+ if(guest)window.returnToP2PHostMenu=()=>{try{const u=(localStorage.getItem('co2_username')||localStorage.getItem('Username')||'').trim();if(u&&!/^guest$/i.test(u))return;}catch{}
   const url=new URL('/versions/v1.985c/',location.origin)
   url.searchParams.set('role','host')
   const android=params.get('android')

@@ -842,7 +842,7 @@ function api(arena, method, route, fields, res) {
           return respond(res, 200, ['Login Done', '1', 'player', foundUser, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp].join('|'));
         } catch (err) {
           console.error('GetUserInfo.php error:', err.message);
-          return respond(res, 200, 'Login Done|1|player|Player||0|0|0|IT|EU|false|false||0|0|0|0|0|0|0');
+          return respond(res, 200, 'Login Done|1|player|Player||48|16|6500|IT|EU|false|false||0|0|0|15|15|15|15');
         }
       })();
     }
