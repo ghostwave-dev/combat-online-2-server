@@ -565,12 +565,17 @@ case 'UploadGameCapture.php': {
     const pathMod = require('node:path');
     const q = (typeof url !== 'undefined' && url && url.searchParams) ? url.searchParams : new URLSearchParams('');
     const bodyFields = (typeof fields !== 'undefined' && fields && typeof fields === 'object') ? fields : {};
-    const user = String(bodyFields.user ?? q.get('user') ?? 'Guest').trim() || 'Guest';
+    const user = String(bodyFields.user ?? q.get('user') ?? '').trim();
+    const password = String(bodyFields.password ?? q.get('password') ?? '').trim();
+    if (!user || /^guest/i.test(user) || !password || password === 'GUEST_SESSION') {
+      return respond(res, 403, 'You need an account to take game screenshots.');
+    }
     const mapname = String(bodyFields.mapname ?? q.get('mapname') ?? 'Arena').trim() || 'Arena';
     const mapid = String(bodyFields.mapid ?? q.get('mapid') ?? '0').trim() || '0';
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
-    const formattedDate = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+    const formattedUtc = now.getUTCFullYear() + '-' + pad(now.getUTCMonth() + 1) + '-' + pad(now.getUTCDate())
+      + ' ' + pad(now.getUTCHours()) + ':' + pad(now.getUTCMinutes()) + ':' + pad(now.getUTCSeconds()) + ' UTC';
 
     const dataDir = pathMod.join(process.cwd(), 'data');
     const capDir = pathMod.join(dataDir, 'captures');
@@ -616,7 +621,7 @@ case 'UploadGameCapture.php': {
       user,
       mapname,
       mapid,
-      formattedDate,
+      formattedDate: formattedUtc,
       hasImage
     });
     if (list.length > 25) list.length = 25;
@@ -625,7 +630,7 @@ case 'UploadGameCapture.php': {
     return respond(res, 200, '[color="#5bdb29"]Screenshot saved (' + mapname + ')![/color]');
   } catch (err) {
     console.error('UploadGameCapture error:', err && err.message ? err.message : err);
-    return respond(res, 200, '[color="#5bdb29"]Screenshot saved![/color]');
+    return respond(res, 500, 'Failed to save screenshot.');
   }
 }
 case 'ViewCaptures.php': {
@@ -655,7 +660,7 @@ case 'ViewCaptures.php': {
           + '<div style="font-size:13px;color:#94a3b8;">Date &amp; time: ' + whenText + '</div>'
           + '</div>';
       }).join('')
-    : '<p style="color:#94a3b8;">No screenshots uploaded yet. Press F9 or use the camera button in-game.</p>';
+    : '<p style="color:#94a3b8;">No screenshots uploaded yet. Log in to your account and press F9 or use the camera button in-game.</p>';
   return respond(res, 200, '<!doctype html><html><head><meta charset="utf-8"><title>Captures</title></head><body style="background:#11151c;color:#f1f5f9;font-family:sans-serif;padding:24px;"><h2 style="margin-top:0;">Captures</h2>' + cards + '</body></html>', 'text/html; charset=utf-8');
 }
     case 'GetServers.php':

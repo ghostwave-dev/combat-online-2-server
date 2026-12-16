@@ -11891,10 +11891,7 @@ GameManager.prototype.TakeScreenshot = function (_argument1030) {
     _user_password15 = this.Account.user_password,
     _MapName2 = this.SmartFoxServer.MapName,
     _MapId4 = this.SmartFoxServer.MapId;
-  if (!_user_password15) _user_password15 = "GUEST_SESSION";
-    if (!_MapName2) _MapName2 = "Map";
-    if (!_MapId4) _MapId4 = 1;
-    if (!(_argument1030 && _username16 && _MapName2)) return;
+  if (!(_argument1030 && _username16 && _user_password15 && _MapName2 && 0 !== _MapId4)) return;
   console.log("upload..");
   let _formData2 = new FormData();
   _formData2.append("theFile", _argument1030, _username16);
@@ -20073,6 +20070,11 @@ ScreenshotScript.prototype.initialize = function () {
   }, this);
 };
 ScreenshotScript.prototype.TakeScreenshot = function (_argument1858, _argument1859) {
+  var _acc = (this.app && this.app.root && this.app.root.findByName("GameManager") && this.app.root.findByName("GameManager").script && this.app.root.findByName("GameManager").script.gameManager && this.app.root.findByName("GameManager").script.gameManager.Account) || null;
+  if (!_acc || !_acc.username || /^guest/i.test(String(_acc.username).trim())) {
+    if (typeof alert === "function") alert("You need an account to take game screenshots.");
+    return;
+  }
   this.cameraEntity.setPosition(_argument1858);
   this.cameraEntity.setRotation(_argument1859);
   this.triggerScreenshot = true;
