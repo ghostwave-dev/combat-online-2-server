@@ -8,7 +8,7 @@
   url.searchParams.set('role','host')
   const android=params.get('android')
   if(android)url.searchParams.set('android',android)
-  location.replace(url.href)
+  try{window.communityP2PRoomId=null}catch{};if(typeof history!=='undefined'&&typeof history.replaceState==='function'){const u=new URL(url.href);u.searchParams.delete('room');u.hash='';history.replaceState(null,'',u.pathname+u.search)}else{location.replace(url.href)}
  }
  if(guest&&!/^[A-F0-9]{32}$/i.test(suppliedKey||'')){
   window.joinPublicP2PRoom=async()=>{throw new Error('Open the host lobby to join public rooms')}
