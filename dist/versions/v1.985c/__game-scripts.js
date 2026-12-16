@@ -48530,22 +48530,21 @@ window.COMMUNITY_ORIGIN = "";
   };
 
 window.addEventListener('co:p2p-room-joined', function (ev) {
-setSeamlessJoinCover(true);
-    try {
-      const detail = ev && ev.detail ? ev.detail : {};
-      if (detail.roomId) { RoomCode = String(detail.roomId); window.communityP2PRoomId = String(detail.roomId); }
-      if (detail.group) { try { location.hash = 'group=' + String(detail.group); } catch {} }
-      RoomCode_AutoJoinRoom = true;
-      if (typeof window.__coSetStatus === 'function') window.__coSetStatus('JOINING ROOM...');
-      const m = window.menu;
-      const sfsWrap = m && m.SmartFoxServer;
-      if (sfsWrap) { try { sfsWrap.RoomId = null; sfsWrap.ConnectMode = ''; } catch {} }
-      if (m && typeof m.ExecuteJoinFriendRoom === 'function') {
-        const fallbackRegion = detail.region || (m.Region && m.Region.lastRegion) || m.CurrentRegion || CustomRegion || 'NA';
-        m.ExecuteJoinFriendRoom({ roomId: detail.roomId, group: detail.group, region: fallbackRegion });
-      }
-    } catch {}
-  });
+try {
+  if (typeof window.setSeamlessJoinCover === 'function') window.setSeamlessJoinCover(true);
+  const detail = ev && ev.detail ? ev.detail : {};
+  const nextUrl = new URL(location.href);
+  nextUrl.searchParams.set('role', 'guest');
+  if (detail.roomId) {
+    nextUrl.searchParams.set('room', String(detail.roomId));
+    try { RoomCode = String(detail.roomId); window.communityP2PRoomId = String(detail.roomId); } catch {}
+  }
+  if (detail.group) {
+    nextUrl.hash = 'group=' + String(detail.group);
+  }
+  location.replace(nextUrl.href);
+} catch {}
+});
   window.readName = readName;
 
   function unpack(obj) {
