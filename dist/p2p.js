@@ -117,6 +117,8 @@
    activeRoom.players=Math.min(activeRoom.capacity,activeRoom.players+1)
    const reservation=pendingJoins.entries().next()
    if(!reservation.done){
+    const gName=reservation.value[1]?.guestUsername||''
+    if(gName){try{window.__co2PendingGuestUsername=gName}catch{}}
     clearTimeout(reservation.value[1].timer)
     pendingJoins.delete(reservation.value[0])
    }
