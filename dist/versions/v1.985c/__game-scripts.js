@@ -50143,7 +50143,7 @@ MainMenu.prototype.ExecuteJoinFriendRoom = function (arg) {
           menu.SmartFoxServer.SetSkinId(Number(id));
         }
         if (loggedIn) window.communityAccountName = accountName;
-        menu.Account.AccountText.element.text = (value || 'GUEST').toUpperCase();
+        menu.Account.AccountText.element.text = (value || 'LOGIN').toUpperCase();
         dialog.close();
         menu.entity.sound.play('Success');
       } catch {
