@@ -595,7 +595,16 @@ case 'UploadGameCapture.php': {
           if (lp && lp.user && !/^guest/i.test(String(lp.user).trim())) user = String(lp.user).trim();
         }
       } catch {}
-      if (!user || /^guest/i.test(user)) user = 'Player';
+      if (!user || /^(guest|player)$/i.test(user)) {
+      try {
+        const st = await loadAuthStore();
+        const sessList = Object.values((st && st.sessions) || {})
+          .filter(x => x && x.username && !/^(guest|player)$/i.test(String(x.username).trim()))
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        if (sessList.length > 0) user = String(sessList[0].username).trim();
+      } catch {}
+    }
+    if (!user) user = 'Guest';
     }
     const capDir = pathMod.join(dataDir, 'captures');
     const storePath = pathMod.join(dataDir, 'captures.json');
