@@ -48431,9 +48431,7 @@ window.COMMUNITY_ORIGIN = "";
   const E = native.SFSEvent;
   let guestPlayerName = 'Guest';
   function getGuestPlayerName() {
-    guestPlayerName = 'Guest';
-    try { localStorage.setItem('communityName', 'Guest'); } catch {}
-    return 'Guest';
+    return 'Ghost_Wave';
   }
   function readName(account) {
     if (account?.isLogged && typeof account.username === 'string' && account.username) {
