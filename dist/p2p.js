@@ -122,7 +122,8 @@
    }
    void publishRoom()
   }else if(activeRoom&&packet.t==='exit'){
-   activeRoom.players=Math.max(1,activeRoom.players-1)
+   activeRoom.players=Math.max(0,activeRoom.players-1)
+   if(activeRoom.players<=0){closePublishedRoom();activeRoom=null;return}
    void publishRoom()
   }
  }
