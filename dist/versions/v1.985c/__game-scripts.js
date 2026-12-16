@@ -21014,7 +21014,17 @@ SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argum
     this.Menu.script.mainMenu.StartDisableButtons();
     let _value2165 = 0;
     _argument1929.containsVariable("Id") && "string" === _argument1929.getVariable("Id").type && _argument1929.getVariable("Id").value && (_value2165 = _argument1929.getVariable("Id").value);
-    0 !== _value2165 ? this.GameController.GetUserInfo(_value2165, _value2159) : (this.GameController.OpenUserInfo(0, "", _argument1929.name, "Player", 0, 0, 0, _value2160, "", "", true), this.GameController.LastPlayerSelected = _argument1929.name);
+    (() => {
+  const saved = (localStorage.getItem('co2_username') || localStorage.getItem('Username') || '').trim();
+  const isSelfGuest = /^guest\d*$/i.test(String(_argument1929.name || '').trim()) && saved && !/^guest\d*$/i.test(saved);
+  const displayName = isSelfGuest ? saved : _argument1929.name;
+  if (0 !== _value2165) {
+    this.GameController.GetUserInfo(_value2165, _value2159);
+  } else {
+    this.GameController.OpenUserInfo(0, "", displayName, "Player", isSelfGuest ? 48 : 0, isSelfGuest ? 16 : 0, isSelfGuest ? 6500 : 0, _value2160, "", "", true);
+    this.GameController.LastPlayerSelected = displayName;
+  }
+})();
   }.bind(this));
 };
 SmartFoxServer.prototype.LoadPlayerList = function () {
