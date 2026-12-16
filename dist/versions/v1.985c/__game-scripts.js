@@ -6401,6 +6401,38 @@ var islogging = 0,
   iscountry = 0,
   isLogging = false,
   alredyLogin = false;
+
+(function installCo2AutoRestoreLogin() {
+if (window.__co2AutoRestoreInstalled) return;
+window.__co2AutoRestoreInstalled = true;
+function tryRestore() {
+try {
+  var raw = localStorage.getItem("co2_saved_auth");
+  if (!raw) return;
+  var auth = JSON.parse(raw);
+  if (!auth || !auth.name || !auth.password || /^guest/i.test(String(auth.name).trim())) return;
+  var gmObj = (typeof pc !== "undefined" && pc && pc.app && pc.app.root) ? pc.app.root.findByName("GameManager") : null;
+  var gm = gmObj && gmObj.script && gmObj.script.gameManager;
+  var acc = (gm && gm.Account) || (typeof self_account !== "undefined" ? self_account : null);
+  if (!acc || typeof acc.LoginProcess !== "function") return;
+  if (acc.username && String(acc.username).trim() === String(auth.name).trim() && !/^guest/i.test(String(acc.username).trim())) return;
+  var hashVal = auth.hash || (typeof MD5 === "function" && typeof secret_key !== "undefined" ? MD5(auth.name + auth.password + secret_key) : "");
+  pc.http.post("/content/_PHP/Login.php", {
+    name: auth.name,
+    password: auth.password,
+    hash: hashVal
+  }, function (err, res) {
+    if (!err && typeof res === "string" && res.includes("Login Done")) {
+      if (typeof self_account === "undefined" || !self_account) self_account = acc;
+      acc.LoginProcess(res);
+    }
+  });
+} catch {}
+}
+setInterval(tryRestore, 1500);
+setTimeout(tryRestore, 600);
+})();
+
 Account.prototype.Login = function () {
   if (true !== poki_init) {
     if (!isLogging && !alredyLogin) {
