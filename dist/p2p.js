@@ -156,7 +156,7 @@
   if(!/^[0-9a-f]{32}$/i.test(requestId||'')||typeof value.guestEcdhPublicKey!=='string')return
   if(activeRoom.players+pendingJoins.size>=activeRoom.capacity||links.size>=7)return reject('This room is full')
   if(pendingJoins.has(requestId))return
-  const reservation={timer:setTimeout(()=>pendingJoins.delete(requestId),45000)}
+  const safeGuestName=typeof value.guestUsername==='string'?value.guestUsername.trim().slice(0,32):'';const cleanGuestName=/^guest\d*$/i.test(safeGuestName)?'':safeGuestName;const reservation={guestUsername:cleanGuestName,timer:setTimeout(()=>pendingJoins.delete(requestId),45000)}
   pendingJoins.set(requestId,reservation)
   try{
    const pair=await hostKeyPair
@@ -204,7 +204,7 @@
     },count=>{
      if(count&&!sent){
       sent=true
-      connection.send(room.signalPubkey,'invite',{kind:'join-request',roomId:room.roomId,requestId,guestEcdhPublicKey})
+      let guestUsername='';try{const rawU=(localStorage.getItem('co2_username')||localStorage.getItem('Username')||'').trim().slice(0,32);if(rawU&&!/^guest\d*$/i.test(rawU))guestUsername=rawU}catch{}connection.send(room.signalPubkey,'invite',{kind:'join-request',roomId:room.roomId,requestId,guestEcdhPublicKey,guestUsername})
      }
     })
    })
