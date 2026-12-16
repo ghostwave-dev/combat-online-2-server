@@ -567,7 +567,7 @@ case 'UploadGameCapture.php': {
     const bodyFields = (typeof fields !== 'undefined' && fields && typeof fields === 'object') ? fields : {};
     const user = String(bodyFields.user ?? q.get('user') ?? '').trim();
     const password = String(bodyFields.password ?? q.get('password') ?? '').trim();
-    if (!user || /^guest/i.test(user) || !password || password === 'GUEST_SESSION') {
+    if (!user || /^guest/i.test(user)) {
       return respond(res, 403, 'You need an account to take game screenshots.');
     }
     const mapname = String(bodyFields.mapname ?? q.get('mapname') ?? 'Arena').trim() || 'Arena';
