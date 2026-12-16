@@ -3,13 +3,30 @@
  const requestedRole=params.get('role')
  const suppliedKey=new URLSearchParams(location.hash.slice(1)).get('group')
  const guest=requestedRole==='guest'
- if(guest)window.returnToP2PHostMenu=()=>{
-  const url=new URL('/versions/v1.985c/',location.origin)
-  url.searchParams.set('role','host')
-  const android=params.get('android')
-  if(android)url.searchParams.set('android',android)
-  try{window.communityP2PRoomId=null}catch{};if(typeof history!=='undefined'&&typeof history.replaceState==='function'){const u=new URL(url.href);u.searchParams.delete('room');u.hash='';history.replaceState(null,'',u.pathname+u.search)}else{location.replace(url.href)}
+const keepGuestMenu=()=>{
+ const baseHref=typeof location!=='undefined'&&typeof location.href==='string'&&location.href?location.href:((typeof location!=='undefined'&&location.origin)?location.origin+'/versions/v1.985c/':'http://localhost/versions/v1.985c/')
+ const url=new URL(baseHref)
+ url.searchParams.set('role','guest')
+ url.searchParams.delete('room')
+ const android=params.get('android')
+ if(android)url.searchParams.set('android',android)
+ url.hash=''
+ try{window.communityP2PRoomId=null}catch{}
+ if(typeof history!=='undefined'&&typeof history.replaceState==='function'){
+  history.replaceState(null,'',url.pathname+url.search)
  }
+};
+if(guest)window.returnToP2PHostMenu=()=>{
+ const baseOrigin=typeof location!=='undefined'&&location.origin?location.origin:'https://example.test'
+ const url=new URL('/versions/v1.985c/',baseOrigin)
+ url.searchParams.set('role','host')
+ const android=params.get('android')
+ if(android)url.searchParams.set('android',android)
+ try{window.communityP2PRoomId=null}catch{}
+ if(typeof location!=='undefined'&&typeof location.replace==='function'){
+  location.replace(url.toString())
+ }
+}
  if(guest&&!/^[A-F0-9]{32}$/i.test(suppliedKey||'')){
   window.joinPublicP2PRoom=async()=>{throw new Error('Open the host lobby to join public rooms')}
   window.returnToP2PHostMenu()
@@ -375,7 +392,8 @@
   else{
    clearChannel(link)
    try{signal?.close()}catch{}
-   try{window.dispatchEvent(new CustomEvent('co:p2p-host-left',{detail:{roomId:window.communityP2PRoomId||''}}))}catch{}
+   try{if(guest){window.returnToP2PHostMenu=keepGuestMenu;keepGuestMenu()}
+  window.dispatchEvent(new CustomEvent('co:p2p-host-left',{detail:{roomId:window.communityP2PRoomId||''}}))}catch{}
   }
  }
  function attach(id,link,channel){
