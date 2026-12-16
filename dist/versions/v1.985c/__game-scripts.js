@@ -48501,9 +48501,12 @@ window.COMMUNITY_ORIGIN = "";
     try {
       const detail = ev && ev.detail ? ev.detail : {};
       if (detail.roomId) { RoomCode = String(detail.roomId); window.communityP2PRoomId = String(detail.roomId); }
+      if (detail.group) { try { location.hash = 'group=' + String(detail.group); } catch {} }
       RoomCode_AutoJoinRoom = true;
       if (typeof window.__coSetStatus === 'function') window.__coSetStatus('JOINING ROOM...');
       const m = window.menu;
+      const sfsWrap = m && m.SmartFoxServer;
+      if (sfsWrap) { try { sfsWrap.RoomId = null; sfsWrap.ConnectMode = ''; } catch {} }
       if (m && typeof m.ExecuteJoinFriendRoom === 'function') {
         const fallbackRegion = detail.region || (m.Region && m.Region.lastRegion) || m.CurrentRegion || CustomRegion || 'NA';
         m.ExecuteJoinFriendRoom({ roomId: detail.roomId, group: detail.group, region: fallbackRegion });
