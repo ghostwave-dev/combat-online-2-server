@@ -540,14 +540,28 @@ case 'UploadGameCapture.php': {
     const user = String(bodyFields.user ?? q.get('user') ?? 'Guest').trim() || 'Guest';
     const mapname = String(bodyFields.mapname ?? q.get('mapname') ?? 'Arena').trim() || 'Arena';
     const mapid = String(bodyFields.mapid ?? q.get('mapid') ?? '0').trim() || '0';
+    let thumbDataUrl = '';
+    const rawFile = bodyFields.theFile ?? bodyFields.file ?? null;
+    if (Buffer.isBuffer(rawFile) && rawFile.length > 0 && rawFile.length <= 600000) {
+      thumbDataUrl = 'data:image/jpeg;base64,' + rawFile.toString('base64');
+    } else if (typeof rawFile === 'string' && rawFile.length > 0 && rawFile.length <= 800000) {
+      if (rawFile.startsWith('data:image/')) {
+        thumbDataUrl = rawFile;
+      } else {
+        const soi = rawFile.indexOf('\xff\xd8');
+        const jpegSlice = soi >= 0 ? rawFile.slice(soi) : rawFile;
+        thumbDataUrl = 'data:image/jpeg;base64,' + Buffer.from(jpegSlice, 'latin1').toString('base64');
+      }
+    }
     if (!Array.isArray(globalThis.__co2Captures)) globalThis.__co2Captures = [];
     globalThis.__co2Captures.unshift({
       user,
       mapname,
       mapid,
-      time: new Date().toISOString()
+      time: new Date().toISOString(),
+      thumbDataUrl
     });
-    if (globalThis.__co2Captures.length > 30) globalThis.__co2Captures.length = 30;
+    if (globalThis.__co2Captures.length > 10) globalThis.__co2Captures.length = 10;
     return respond(res, 200, '[color="#5bdb29"]Screenshot saved (' + mapname + ')![/color]');
   } catch (err) {
     console.error('UploadGameCapture error:', err && err.message ? err.message : err);
@@ -557,37 +571,15 @@ case 'UploadGameCapture.php': {
 case 'ViewCaptures.php': {
   const items = Array.isArray(globalThis.__co2Captures) ? globalThis.__co2Captures : [];
   const rows = items.length
-    ? items.map(c => '<li><b>' + c.user + '</b> — ' + c.mapname + ' (ID ' + c.mapid + ') <small>' + c.time + '</small></li>').join('')
+    ? items.map(c => {
+        const imgHtml = c.thumbDataUrl
+          ? '<div style="margin-top:6px;"><img src="' + c.thumbDataUrl + '" style="max-width:320px;max-height:180px;border-radius:6px;border:1px solid #333;" /></div>'
+          : '<div style="margin-top:4px;color:#9aa4b2;font-size:12px;">(Preview binary not attached by body parser)</div>';
+        return '<li style="margin-bottom:14px;"><b>' + c.user + '</b> — ' + c.mapname + ' (ID ' + c.mapid + ') <small>' + c.time + '</small>' + imgHtml + '</li>';
+      }).join('')
     : '<li>No screenshots uploaded yet in this server session. Press F9 or use the camera button in-game.</li>';
-  return respond(res, 200, '<!doctype html><html><body style="background:#14181f;color:#eee;font-family:sans-serif;padding:20px;"><h3>Captures</h3><ul>' + rows + '</ul></body></html>', 'text/html; charset=utf-8');
+  return respond(res, 200, '<!doctype html><html><body style="background:#14181f;color:#eee;font-family:sans-serif;padding:20px;"><h3>Captures</h3><ul style="list-style:none;padding:0;">' + rows + '</ul></body></html>', 'text/html; charset=utf-8');
 }
-case 'GetParkourRecords.php':
-case 'GetAllParkourRecords.php': {
-  try {
-    const q = (typeof url !== 'undefined' && url && url.searchParams) ? url.searchParams : new URLSearchParams('');
-    const reqMapId = Number(q.get('mapid'));
-    const list = [];
-    if (globalThis.__co2ParkourRecords && typeof globalThis.__co2ParkourRecords.values === 'function') {
-      for (const entry of globalThis.__co2ParkourRecords.values()) {
-        if (!entry) continue;
-        if (!Number.isFinite(reqMapId) || reqMapId <= 0 || Number(entry.mapid) === reqMapId) {
-          list.push({
-            username: String(entry.username || 'Guest'),
-            time: Number(entry.time) || 0,
-            mapid: Number(entry.mapid) || 0
-          });
-        }
-      }
-    }
-    list.sort((a, b) => a.time - b.time);
-    return respond(res, 200, JSON.stringify(list.slice(0, 10)), json);
-  } catch (err) {
-    console.error('GetParkourRecords error:', err && err.message ? err.message : err);
-    return respond(res, 200, '[]', json);
-  }
-}
-case 'CheckMapExpired.php':
-      return respond(res, 200, '{"expired":false}', json);
     case 'GetServers.php':
       return respond(res, 200, 'community|' + arena.players + '|EU|2/');
     case 'GetCountry.php':
