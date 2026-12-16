@@ -20869,12 +20869,10 @@ SmartFoxServer.prototype.EnableAndOrderTeamScoresUI = function () {
       score: this.sfs.lastJoinedRoom.getVariable(_argument1921.team + "Score")?.["value"] || 0
     })),
     _value2145 = _value2144.sort((_argument1922, _argument1923) => _argument1923.score - _argument1922.score).slice(0, 2),
-    _value2146 = this.GetTeamScoreUIColor(_value2145[0].team),
-    _value2147 = this.GetTeamScoreUIColor(_value2145[1].team);
-  _value2146.enabled = true;
-  _value2146.setLocalPosition(_value2142, 0, 0);
-  _value2147.enabled = true;
-  _value2147.setLocalPosition(_value2143, 0, 0);
+    _value2146 = _value2145[0] && _value2145[0].team ? this.GetTeamScoreUIColor(_value2145[0].team) : null,
+    _value2147 = _value2145[1] && _value2145[1].team ? this.GetTeamScoreUIColor(_value2145[1].team) : null;
+  if (_value2146) { _value2146.enabled = true; _value2146.setLocalPosition(_value2142, 0, 0); }
+  if (_value2147) { _value2147.enabled = true; _value2147.setLocalPosition(_value2143, 0, 0); }
   _value2144.slice(2).forEach(_argument1924 => {
     let _value2148 = this.GetTeamScoreUIColor(_argument1924.team);
     _value2148 && (_value2148.enabled = false);
@@ -26611,9 +26609,9 @@ ModsLoader.prototype.LoadDefaultWeaponsMaterials = function () {
   if (false !== this.isPlayer && this.originalWeaponMaterials.length === this.weaponMeshes.length && this.originalWeaponMaterials.length === this.weaponMeshIndexes.length) for (var _value3048 = 0; _value3048 < this.originalWeaponMaterials.length; _value3048++) {
     var _value3049 = this.originalWeaponMaterials[_value3048]?.["resource"],
       _value3050 = this.weaponMeshes[_value3048]?.["model"],
-      _value3051 = this.weaponMeshIndexes[_value3048].split(",").map(_argument2478 => parseInt(_argument2478.trim(), 10)).filter(_argument2479 => !isNaN(_argument2479));
+      _value3051 = (this.weaponMeshIndexes[_value3048] || "").split(",").map(_argument2478 => parseInt(_argument2478.trim(), 10)).filter(_argument2479 => !isNaN(_argument2479));
     _value3049 && _value3050 && _value3051.length > 0 && _value3051.forEach(_argument2480 => {
-      _value3050.meshInstances[_argument2480] && (_value3050.meshInstances[_argument2480].material = _value3049);
+      _value3050 && Array.isArray(_value3050.meshInstances) && _value3050.meshInstances[_argument2480] && (_value3050.meshInstances[_argument2480].material = _value3049);
     });
   }
 };
