@@ -20949,7 +20949,7 @@ SmartFoxServer.prototype.__co2OwnConnPing = function () {
   setInterval(async () => {
     try {
       const t0 = performance.now();
-      await fetch('/content/_PHP/GetXP.php', { method: 'POST', cache: 'no-store', body: 'name=' + encodeURIComponent(localStorage.getItem('co2_username') || '') });
+      await fetch(window.location.origin + '/healthz', { cache: 'no-store' }).catch(() => fetch('/content/_PHP/GetXP.php', { method: 'HEAD', cache: 'no-store' }));
       let rawMs = Math.round(performance.now() - t0);
       if (!Number.isFinite(rawMs) || rawMs < 1) rawMs = 12;
       if (rawMs > 999) rawMs = 999;
@@ -23345,25 +23345,6 @@ SmartFoxServer.prototype.secondsToDateHours = function (_argument2182) {
   return _value2652 < 10 && (_value2652 = "0" + _value2652), _value2653 < 10 && (_value2653 = "0" + _value2653), _value2651 > 0 ? _value2651 + ":" + _value2652 + ":" + _value2653 : _value2652 + ":" + _value2653;
 };
 SmartFoxServer.prototype.onLogout = function (_argument2183) {};
-function setSeamlessJoinCover(active) {
-try {
-let el = document.getElementById('__coSeamlessJoinCover');
-if (active) {
-  if (!el) {
-    el = document.createElement('div');
-    el.id = '__coSeamlessJoinCover';
-    el.style.cssText = 'position:fixed;inset:0;z-index:999999;background:#111317;display:flex;align-items:center;justify-content:center;color:#f3f4f6;font:600 15px/1.4 sans-serif;letter-spacing:.04em;';
-    el.textContent = 'JOINING ROOM...';
-    (document.body || document.documentElement).appendChild(el);
-  } else {
-    el.style.display = 'flex';
-  }
-} else if (el) {
-  el.style.display = 'none';
-}
-} catch {}
-}
-window.setSeamlessJoinCover = setSeamlessJoinCover;
 SmartFoxServer.prototype.onLogin = function (_argument2184) {
   if ("QuickPlay" === this.ConnectMode) return this.sfs.send({
     t: "quick"
@@ -23372,8 +23353,7 @@ SmartFoxServer.prototype.onLogin = function (_argument2184) {
     if ("JoinRoom" === this.ConnectMode) {
       let __coRetry = 0;
       const __tryJoin = () => {
-        const __p2pRoom = (typeof window !== 'undefined' && window.communityP2PRoomId) ? String(window.communityP2PRoomId) : '';
-        if (!this.RoomId) this.RoomId = ((typeof RoomCode !== 'undefined' && RoomCode) ? String(RoomCode) : __p2pRoom) || null;
+        if (!this.RoomId && typeof RoomCode !== 'undefined' && RoomCode) this.RoomId = RoomCode;
         let _value2654 = this.sfs && this.sfs.getRoomById ? this.sfs.getRoomById(this.RoomId) : null;
         if (!_value2654 && this.sfs && this.sfs.roomManager && typeof this.sfs.roomManager.getRoomList === 'function') {
           const __targetId = String(this.RoomId || (typeof RoomCode !== 'undefined' ? RoomCode : '') || '');
@@ -23384,22 +23364,12 @@ SmartFoxServer.prototype.onLogin = function (_argument2184) {
           this.Menu.script.mainMenu.EnterPasswordInput && (_value2655 = this.Menu.script.mainMenu.EnterPasswordInput.script.input.element ? this.Menu.script.mainMenu.EnterPasswordInput.script.input.element.value : this.Menu.script.mainMenu.EnterPasswordInput.script.input.value);
           this.Menu.script.mainMenu.CurrentPass = "";
           true === _value2654.isPasswordProtected ? this.sfs.send(new SFS2X.JoinRoomRequest(_value2654, _value2655)) : this.sfs.send(new SFS2X.JoinRoomRequest(_value2654));
-        } else if (__coRetry < 25) {
-      if (__coRetry % 5 === 4) {
-        try {
-          const listNow = this.sfs && this.sfs.roomManager && typeof this.sfs.roomManager.getRoomList === 'function' ? this.sfs.roomManager.getRoomList() : [];
-          if (!listNow || listNow.length === 0) {
-            if (this.Menu && this.Menu.script && this.Menu.script.mainMenu && this.Menu.script.mainMenu.Region && typeof this.Menu.script.mainMenu.Region.TryGetRoomsLoaded === 'function') {
-              this.Menu.script.mainMenu.Region.TryGetRoomsLoaded(this.Menu.script.mainMenu.Region.lastRegion);
-            }
-          }
-        } catch {}
-      }
-      __coRetry++;
-      setTimeout(__tryJoin, 250);
+        } else if (__coRetry < 15) {
+          __coRetry++;
+          setTimeout(__tryJoin, 250);
         } else {
           this.Menu.script.mainMenu.RoomInfoWindow.enabled = false;
-          setSeamlessJoinCover(false); this.Menu.script.popup.OpenPopup("ERROR", "THIS ROOM NO LONGER EXISTS. TRY ANOTHER.");
+          this.Menu.script.popup.OpenPopup("ERROR", "THIS ROOM NO LONGER EXISTS. TRY ANOTHER.");
           this.Disconnect(false);
         }
       };
@@ -23408,7 +23378,6 @@ SmartFoxServer.prototype.onLogin = function (_argument2184) {
   }
 };
 SmartFoxServer.prototype.onUserEnterRoom = function (_argument2185) {
-  setSeamlessJoinCover(false);
   if (true === this.sfs.lastJoinedRoom.isGame) {
     var _user = _argument2185.user;
     if (!_user.name.includes("Guest")) {
@@ -48528,21 +48497,14 @@ window.COMMUNITY_ORIGIN = "";
       }
     } catch {}
   };
-
-window.addEventListener('co:p2p-room-joined', function (ev) {
+  window.addEventListener('co:p2p-room-joined', function (ev) {
 try {
-  if (typeof window.setSeamlessJoinCover === 'function') window.setSeamlessJoinCover(true);
   const detail = ev && ev.detail ? ev.detail : {};
-  const nextUrl = new URL(location.href);
+  const nextUrl = new URL('/versions/v1.985c/', location.origin);
   nextUrl.searchParams.set('role', 'guest');
-  if (detail.roomId) {
-    nextUrl.searchParams.set('room', String(detail.roomId));
-    try { RoomCode = String(detail.roomId); window.communityP2PRoomId = String(detail.roomId); } catch {}
-  }
-  if (detail.group) {
-    nextUrl.hash = 'group=' + String(detail.group);
-  }
-  location.replace(nextUrl.href);
+  if (detail.roomId) nextUrl.searchParams.set('room', String(detail.roomId));
+  if (detail.group) nextUrl.hash = 'group=' + String(detail.group);
+  location.assign(nextUrl.href);
 } catch {}
 });
   window.readName = readName;
