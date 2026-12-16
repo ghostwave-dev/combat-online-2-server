@@ -318,18 +318,35 @@ function normalizeStore(raw) {
   };
 }
 
+function normalizeInitialStats(username, raw) {
+  const clean = String(username || '').trim();
+  const isGuest = !clean || /^guest/i.test(clean);
+  const hasXp = raw && raw.xp !== undefined && raw.xp !== null && String(raw.xp).trim() !== '' && String(raw.xp).trim() !== '0';
+  if (isGuest || hasXp) {
+    return {
+      kills: String((raw && raw.kills) ?? '0'),
+      deaths: String((raw && raw.deaths) ?? '0'),
+      xp: String((raw && raw.xp) ?? '0'),
+      pp: String((raw && raw.pp) ?? '0'),
+      zp: String((raw && raw.zp) ?? '0'),
+      sp: String((raw && raw.sp) ?? '0'),
+      vp: String((raw && raw.vp) ?? '0')
+    };
+  }
+  return {
+    kills: String((raw && raw.kills && raw.kills !== '0') ? raw.kills : '40'),
+    deaths: String((raw && raw.deaths && raw.deaths !== '0') ? raw.deaths : '15'),
+    xp: '2500',
+    pp: String((raw && raw.pp && raw.pp !== '0') ? raw.pp : '10'),
+    zp: String((raw && raw.zp && raw.zp !== '0') ? raw.zp : '10'),
+    sp: String((raw && raw.sp && raw.sp !== '0') ? raw.sp : '10'),
+    vp: String((raw && raw.vp && raw.vp !== '0') ? raw.vp : '10')
+  };
+}
 function getUserStats(store, username) {
   const key = String(username || '').toLowerCase();
-  const s = (store.stats && store.stats[key]) || {};
-  return {
-    kills: String(s.kills ?? '0'),
-    deaths: String(s.deaths ?? '0'),
-    xp: String(s.xp ?? '0'),
-    pp: String(s.pp ?? '0'),
-    zp: String(s.zp ?? '0'),
-    sp: String(s.sp ?? '0'),
-    vp: String(s.vp ?? '0')
-  };
+  const raw = (store && store.stats && store.stats[key]) || {};
+  return normalizeInitialStats(username, raw);
 }
 
 
@@ -357,16 +374,8 @@ function normalizeCo2Store(raw) {
 
 function getCo2UserStats(store, username) {
   const key = String(username || '').toLowerCase();
-  const s = (store.stats && store.stats[key]) || {};
-  return {
-    kills: String(s.kills ?? '0'),
-    deaths: String(s.deaths ?? '0'),
-    xp: String(s.xp ?? '0'),
-    pp: String(s.pp ?? '0'),
-    zp: String(s.zp ?? '0'),
-    sp: String(s.sp ?? '0'),
-    vp: String(s.vp ?? '0')
-  };
+  const raw = (store && store.stats && store.stats[key]) || {};
+  return normalizeInitialStats(username, raw);
 }
 
 async function loadAuthStore() {

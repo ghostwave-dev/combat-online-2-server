@@ -48806,6 +48806,18 @@ window.COMMUNITY_ORIGIN = "";
   const initializeMainMenu = MainMenu.prototype.initialize;
   MainMenu.prototype.initialize = function (...args) {
     const result = initializeMainMenu.apply(this, args);
+  try {
+    const savedName = (localStorage.getItem('co2_username') || localStorage.getItem('Username') || '').trim();
+    if (savedName && !/^guest$/i.test(savedName)) {
+      localStorage.setItem('co2_username', savedName);
+      localStorage.setItem('Username', savedName);
+      if (this.Account && (!this.Account.username || /^guest$/i.test(this.Account.username))) {
+        this.Account.username = savedName;
+        this.Account.isLogged = true;
+        if (typeof this.Account.UpdateProfileInfo === 'function') this.Account.UpdateProfileInfo();
+      }
+    }
+  } catch (_) {}
     const roomId = window.communityP2PRoomId;
     if (!roomId) return result;
     window.communityP2PRoomId = '';
