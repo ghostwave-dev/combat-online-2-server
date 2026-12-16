@@ -48879,7 +48879,7 @@ const joinRoom = () => {
   if (finished) return;
   const channelReady = typeof window.isP2PChannelReady !== 'function' || window.isP2PChannelReady();
   const assetsReady = this.InGameResourcesDownloaded === true || attempts >= 16;
-  if (!this.SmartFoxServer || !channelReady || !assetsReady) {
+  if (!this.SmartFoxServer || (!channelReady && attempts < 12) || !assetsReady) {
     attempts++;
     if (attempts >= 120) {
       stopJoin();
