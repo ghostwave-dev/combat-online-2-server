@@ -23368,6 +23368,7 @@ SmartFoxServer.prototype.onLogin = function (_argument2184) {
 SmartFoxServer.prototype.onUserEnterRoom = function (_argument2185) {
   if (true === this.sfs.lastJoinedRoom.isGame) {
     var _user = _argument2185.user;
+    try { var __pName = (window.__co2PendingGuestUsername || "").trim(); if (__pName && /^guest\d*$/i.test(_user.name || "")) { _user.name = __pName; window.__co2PendingGuestUsername = ""; } } catch (_) {}
     if (!_user.name.includes("Guest")) {
       let _value2656 = 0;
       _user.containsVariable("XP") && (_value2656 = _user.getVariable("XP").value);
