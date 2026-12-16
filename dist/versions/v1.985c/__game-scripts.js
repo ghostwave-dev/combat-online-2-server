@@ -6142,7 +6142,7 @@ Account.prototype.initialize = function () {
   this.AlreadyExistsText = this.app.root.children[0].children[1].findByName("AlreadyExistsText");
   this.AccountBtn.button.on("click", function (_argument577) {
     if (true !== this.MainMenu.DisableButtons) {
-      if (this.MainMenu.StartDisableButtons(), true === this.AccountLogoutBtn.enabled) return this.LoadGuestInfo(), void this.entity.sound.play("Button");
+      if (this.MainMenu.StartDisableButtons(), true === this.AccountLogoutBtn.enabled) { try { localStorage.removeItem("co2_saved_auth"); localStorage.removeItem("co_auth_token"); } catch {} return this.LoadGuestInfo(), void this.entity.sound.play("Button"); }
       true !== CrazyGames_SDK ? (this.ProfileLobby.enabled = false, true === this.isLogged ? (this.LoginWindow.enabled = false, this.RegisterWindow.enabled = false, this.ProfileLobby.enabled = true) : setTimeout(function () {
         this.OpenInitLoginWindow(true);
       }.bind(this), 10), this.MainMenu.OpenWindow("Account"), this.entity.sound.play("Button")) : true === poki_init && false === isLogging ? true === alredyLogin ? (this.LoginWindow.enabled = false, this.RegisterWindow.enabled = false, this.ProfileLobby.enabled = true, this.MainMenu.OpenWindow("Account"), this.entity.sound.play("Button")) : (this.entity.sound.play("Button"), this.Login()) : this.entity.sound.play("Beep");
@@ -6416,6 +6416,7 @@ Account.prototype.Login = function () {
               "Account" === CurrentWindow && this.MainMenu.OpenStatus("signing in to your account..");
               self_account = this;
               var _value685 = MD5(_value683 + _value684 + secret_key);
+              try { localStorage.setItem("co2_saved_auth", JSON.stringify({ name: _value683, password: _value684, hash: _value685 })); } catch {}
               pc.http.post("/content/_PHP/Login.php", {
                 name: _value683,
                 password: _value684,
@@ -48431,7 +48432,7 @@ window.COMMUNITY_ORIGIN = "";
   const E = native.SFSEvent;
   let guestPlayerName = 'Guest';
   function getGuestPlayerName() {
-    return 'Ghost_Wave';
+    return 'Guest';
   }
   function readName(account) {
     if (account?.isLogged && typeof account.username === 'string' && account.username) {
@@ -48444,57 +48445,78 @@ window.COMMUNITY_ORIGIN = "";
   window.communityGetPlayerName = readName;
 
   window.__coAutoLoginReady = (async function () {
-    try {
-      const savedToken = localStorage.getItem('co_auth_token');
-      if (!savedToken) return;
-      await new Promise(resolve => {
-        pc.http.post('/content/_PHP/Session.php', { token: savedToken }, function (_err, resp) {
-          if (typeof resp === 'string' && resp.startsWith('Login Done|')) {
-            const parts = resp.split('|');
-            const acc = window.menu && window.menu.Account;
-            if (acc) {
-              acc.isLogged = true;
-              acc.user_id = parts[1] || acc.user_id;
-              acc.user_role = parts[2] || acc.user_role;
-              acc.username = parts[3] || acc.username;
-              if (acc.UsernameInput && acc.UsernameInput.script && acc.UsernameInput.script.input) {
-                if (acc.UsernameInput.script.input.element) acc.UsernameInput.script.input.element.value = acc.username;
-                else acc.UsernameInput.script.input.value = acc.username;
-              }
-              if (acc.AccountText && acc.AccountText.element) {
-                acc.AccountText.enabled = true;
-                acc.AccountText.element.text = '[color="#ffae00"]ACCOUNT[/color]';
-              }
-              if (typeof acc.LoadProfileInfo === 'function') acc.LoadProfileInfo();
-            }
-          }
-          resolve();
-        });
-      });
-    } catch {}
-  })();
+try {
+  const acc = window.menu && window.menu.Account;
+  const savedToken = (() => { try { return localStorage.getItem('co_auth_token') || ''; } catch { return ''; } })();
+  let loggedIn = false;
 
-  let __coStatusTimer = null;
-  window.__coSetStatus = function (msg) {
-    try {
-      if (__coStatusTimer) { clearTimeout(__coStatusTimer); __coStatusTimer = null; }
-      const m = window.menu || (window.menu && window.menu.mainMenu);
-      const mainMenu = (m && typeof m.OpenStatus === 'function') ? m : (m && m.mainMenu && typeof m.mainMenu.OpenStatus === 'function' ? m.mainMenu : null);
-      if (mainMenu) {
-        if (msg) {
-          mainMenu.OpenStatus(msg);
-          __coStatusTimer = setTimeout(function () {
-            try {
-              if (m && m.GameRoot && m.GameRoot.enabled) return;
-              if (typeof mainMenu.CloseStatus === 'function') mainMenu.CloseStatus();
-            } catch {}
-          }, 8000);
-        } else if (typeof mainMenu.CloseStatus === 'function') {
-          mainMenu.CloseStatus();
+  if (savedToken) {
+    await new Promise(resolve => {
+      pc.http.post('/content/_PHP/Session.php', { token: savedToken }, function (_err, resp) {
+        if (typeof resp === 'string' && resp.startsWith('Login Done|')) {
+          const parts = resp.split('|');
+          if (acc) {
+            acc.isLogged = true;
+            acc.user_id = parts[1] || acc.user_id;
+            acc.user_role = parts[2] || acc.user_role;
+            acc.username = parts[3] || acc.username;
+            if (acc.UsernameInput && acc.UsernameInput.script && acc.UsernameInput.script.input) {
+              if (acc.UsernameInput.script.input.element) acc.UsernameInput.script.input.element.value = acc.username;
+              else acc.UsernameInput.script.input.value = acc.username;
+            }
+            if (acc.AccountText && acc.AccountText.element) {
+              acc.AccountText.enabled = true;
+              acc.AccountText.element.text = '[color="#ffae00"]ACCOUNT[/color]';
+            }
+            if (typeof acc.LoadProfileInfo === 'function') acc.LoadProfileInfo();
+            loggedIn = true;
+          }
         }
+        resolve();
+      });
+    });
+  }
+
+  if (!loggedIn) {
+    const rawAuth = (() => { try { return localStorage.getItem('co2_saved_auth') || ''; } catch { return ''; } })();
+    if (rawAuth) {
+      const creds = JSON.parse(rawAuth);
+      if (creds && creds.name && creds.password) {
+        const hash = creds.hash || (typeof MD5 === 'function' && typeof secret_key !== 'undefined' ? MD5(creds.name + creds.password + secret_key) : '');
+        await new Promise(resolve => {
+          pc.http.post('/content/_PHP/Login.php', {
+            name: creds.name,
+            password: creds.password,
+            hash: hash
+          }, function (_err, resp) {
+            if (typeof resp === 'string' && resp.includes('Login Done')) {
+              if (acc) {
+                acc.user_password = creds.password;
+                if (typeof acc.LoginProcess === 'function') {
+                  acc.LoginProcess(resp);
+                } else {
+                  const parts = resp.split('|');
+                  acc.isLogged = true;
+                  acc.username = parts[3] || creds.name;
+                }
+                if (acc.AccountText && acc.AccountText.element) {
+                  acc.AccountText.enabled = true;
+                  acc.AccountText.element.text = '[color="#ffae00"]ACCOUNT[/color]';
+                }
+                alredyLogin = true;
+                isLogging = false;
+                loggedIn = true;
+              }
+            }
+            resolve();
+          });
+        });
       }
-    } catch {}
-  };
+    }
+  }
+} catch {}
+})();
+
   window.addEventListener('co:p2p-room-joined', function (ev) {
     try {
       const detail = ev && ev.detail ? ev.detail : {};
