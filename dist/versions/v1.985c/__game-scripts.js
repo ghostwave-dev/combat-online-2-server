@@ -23351,17 +23351,24 @@ SmartFoxServer.prototype.onLogin = function (_argument2184) {
   });
   if (console.log("Login successfully"), "CreateRoom" === this.ConnectMode) this.CreateRoom();else {
     if ("JoinRoom" === this.ConnectMode) {
-      let _value2654 = this.sfs.getRoomById(this.RoomId);
-      if (_value2654) {
-        let _value2655 = "";
-        this.Menu.script.mainMenu.EnterPasswordInput && (_value2655 = this.Menu.script.mainMenu.EnterPasswordInput.script.input.element ? this.Menu.script.mainMenu.EnterPasswordInput.script.input.element.value : this.Menu.script.mainMenu.EnterPasswordInput.script.input.value);
-        this.Menu.script.mainMenu.CurrentPass = "";
-        true === _value2654.isPasswordProtected ? this.sfs.send(new SFS2X.JoinRoomRequest(_value2654, _value2655)) : this.sfs.send(new SFS2X.JoinRoomRequest(_value2654));
-      } else {
-        this.Menu.script.mainMenu.RoomInfoWindow.enabled = false;
-        this.Menu.script.popup.OpenPopup("ERROR", "THIS ROOM NO LONGER EXISTS. TRY ANOTHER.");
-        this.Disconnect(false);
-      }
+      let __coRetry = 0;
+      const __tryJoin = () => {
+        let _value2654 = this.sfs && this.sfs.getRoomById ? this.sfs.getRoomById(this.RoomId) : null;
+        if (_value2654) {
+          let _value2655 = "";
+          this.Menu.script.mainMenu.EnterPasswordInput && (_value2655 = this.Menu.script.mainMenu.EnterPasswordInput.script.input.element ? this.Menu.script.mainMenu.EnterPasswordInput.script.input.element.value : this.Menu.script.mainMenu.EnterPasswordInput.script.input.value);
+          this.Menu.script.mainMenu.CurrentPass = "";
+          true === _value2654.isPasswordProtected ? this.sfs.send(new SFS2X.JoinRoomRequest(_value2654, _value2655)) : this.sfs.send(new SFS2X.JoinRoomRequest(_value2654));
+        } else if (__coRetry < 15) {
+          __coRetry++;
+          setTimeout(__tryJoin, 250);
+        } else {
+          this.Menu.script.mainMenu.RoomInfoWindow.enabled = false;
+          this.Menu.script.popup.OpenPopup("ERROR", "THIS ROOM NO LONGER EXISTS. TRY ANOTHER.");
+          this.Disconnect(false);
+        }
+      };
+      __tryJoin();
     }
   }
 };
