@@ -55,9 +55,10 @@ localStorage.setItem = function(k, v){
 const origGetItem = localStorage.getItem.bind(localStorage);
 localStorage.getItem = function(k){
   const v = origGetItem(k);
+  if (k === 'communityName' || k === 'co2_guest_mode') return v;
   if (typeof v === 'string' && GUEST_RE.test(v.trim())) {
     const acc = activeUser();
-    if (acc) return acc;
+    if (acc && localStorage.getItem('co2_auth_token')) return acc;
   }
   return v;
 };
