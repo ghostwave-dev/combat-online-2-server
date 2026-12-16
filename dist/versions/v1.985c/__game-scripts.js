@@ -50365,7 +50365,7 @@ MainMenu.prototype.ExecuteJoinFriendRoom = function (arg) {
   function installCredit(menu) {
     let credit = document.getElementById('community-credit');
     if (!credit) {
-      credit = text('div','revived by DC MASTER :)','community-credit');
+      credit = text('div','revived by Ghost_Wave :)','community-credit');
       credit.id = 'community-credit';
       credit.setAttribute('aria-hidden','true');
       document.body.append(credit);
