@@ -542,21 +542,37 @@ case 'UploadGameCapture.php': {
     const user = String(bodyFields.user ?? q.get('user') ?? 'Guest').trim() || 'Guest';
     const mapname = String(bodyFields.mapname ?? q.get('mapname') ?? 'Arena').trim() || 'Arena';
     const mapid = String(bodyFields.mapid ?? q.get('mapid') ?? '0').trim() || '0';
-    let thumbDataUrl = typeof bodyFields._rawJpegDataUrl === 'string' ? bodyFields._rawJpegDataUrl : '';
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const formattedDate = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+
+    const dataDir = pathMod.join(process.cwd(), 'data');
+    const capDir = pathMod.join(dataDir, 'captures');
+    const storePath = pathMod.join(dataDir, 'captures.json');
+    fsMod.mkdirSync(capDir, { recursive: true });
+
+    const capId = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    let hasImage = false;
     const rawFile = bodyFields.theFile ?? bodyFields.file ?? null;
-    if (!thumbDataUrl && Buffer.isBuffer(rawFile) && rawFile.length > 0 && rawFile.length <= 600000) {
-      thumbDataUrl = 'data:image/jpeg;base64,' + rawFile.toString('base64');
-    } else if (!thumbDataUrl && typeof rawFile === 'string' && rawFile.length > 0 && rawFile.length <= 800000) {
+    let imgBuf = null;
+    if (Buffer.isBuffer(rawFile) && rawFile.length > 100) {
+      const soi = rawFile.indexOf(Buffer.from([0xff, 0xd8]));
+      imgBuf = soi >= 0 ? rawFile.subarray(soi) : rawFile;
+    } else if (typeof rawFile === 'string' && rawFile.length > 100) {
       if (rawFile.startsWith('data:image/')) {
-        thumbDataUrl = rawFile;
+        const b64 = rawFile.split(',')[1] || '';
+        if (b64) imgBuf = Buffer.from(b64, 'base64');
       } else {
-        const soi = rawFile.indexOf('\xff\xd8');
-        const jpegSlice = soi >= 0 ? rawFile.slice(soi) : rawFile;
-        thumbDataUrl = 'data:image/jpeg;base64,' + Buffer.from(jpegSlice, 'latin1').toString('base64');
+        const b = Buffer.from(rawFile, 'latin1');
+        const soi = b.indexOf(Buffer.from([0xff, 0xd8]));
+        imgBuf = soi >= 0 ? b.subarray(soi) : b;
       }
     }
-    const dataDir = pathMod.join(process.cwd(), 'data');
-    const storePath = pathMod.join(dataDir, 'captures.json');
+    if (imgBuf && imgBuf.length > 100 && imgBuf.length <= 1500000) {
+      fsMod.writeFileSync(pathMod.join(capDir, capId + '.jpg'), imgBuf);
+      hasImage = true;
+    }
+
     let list = [];
     try {
       if (fsMod.existsSync(storePath)) {
@@ -564,18 +580,17 @@ case 'UploadGameCapture.php': {
         if (Array.isArray(parsed)) list = parsed;
       }
     } catch {}
+
     list.unshift({
+      id: capId,
       user,
       mapname,
       mapid,
-      time: new Date().toISOString(),
-      thumbDataUrl
+      formattedDate,
+      hasImage
     });
-    if (list.length > 12) list.length = 12;
-    try {
-      fsMod.mkdirSync(dataDir, { recursive: true });
-      fsMod.writeFileSync(storePath, JSON.stringify(list), 'utf8');
-    } catch {}
+    if (list.length > 20) list.length = 20;
+    fsMod.writeFileSync(storePath, JSON.stringify(list, null, 2), 'utf8');
     globalThis.__co2Captures = list;
     return respond(res, 200, '[color="#5bdb29"]Screenshot saved (' + mapname + ')![/color]');
   } catch (err) {
@@ -596,15 +611,22 @@ case 'ViewCaptures.php': {
       }
     } catch {}
   }
-  const rows = items.length
+  const esc = (str) => String(str ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const cards = items.length
     ? items.map(c => {
-        const imgHtml = c.thumbDataUrl
-          ? '<div style="margin-top:6px;"><img src="' + c.thumbDataUrl + '" style="max-width:360px;max-height:200px;border-radius:6px;border:1px solid #333;" /></div>'
-          : '<div style="margin-top:4px;color:#9aa4b2;font-size:12px;">(No JPEG binary detected in upload)</div>';
-        return '<li style="margin-bottom:14px;"><b>' + c.user + '</b> — ' + c.mapname + ' (ID ' + c.mapid + ') <small>' + c.time + '</small>' + imgHtml + '</li>';
+        const imgTag = c.hasImage && c.id
+          ? '<img src="/content/_PHP/capture-img?id=' + encodeURIComponent(c.id) + '" alt="Screenshot" style="display:block;width:100%;max-width:480px;height:auto;border-radius:8px;border:1px solid #2e3748;margin-bottom:10px;" />'
+          : '<div style="width:100%;max-width:480px;padding:24px;text-align:center;background:#1c222d;border-radius:8px;color:#9aa4b2;margin-bottom:10px;">Foto non disponibile</div>';
+        const whenText = esc(c.formattedDate || c.time || '');
+        return '<div style="background:#1a202c;border:1px solid #2d3748;border-radius:10px;padding:14px;margin-bottom:16px;max-width:500px;">'
+          + imgTag
+          + '<div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:4px;">Player: ' + esc(c.user) + '</div>'
+          + '<div style="font-size:14px;color:#cbd5e1;margin-bottom:4px;">Mappa: ' + esc(c.mapname) + ' (ID ' + esc(c.mapid) + ')</div>'
+          + '<div style="font-size:13px;color:#94a3b8;">Data e ora: ' + whenText + '</div>'
+          + '</div>';
       }).join('')
-    : '<li>No screenshots uploaded yet. Press F9 or use the camera button in-game.</li>';
-  return respond(res, 200, '<!doctype html><html><body style="background:#14181f;color:#eee;font-family:sans-serif;padding:20px;"><h3>Captures</h3><ul style="list-style:none;padding:0;">' + rows + '</ul></body></html>', 'text/html; charset=utf-8');
+    : '<p style="color:#94a3b8;">Nessuno screenshot salvato al momento. Premi F9 o usa il pulsante fotocamera in partita.</p>';
+  return respond(res, 200, '<!doctype html><html><head><meta charset="utf-8"><title>Captures</title></head><body style="background:#11151c;color:#f1f5f9;font-family:sans-serif;padding:24px;"><h2 style="margin-top:0;">Captures</h2>' + cards + '</body></html>', 'text/html; charset=utf-8');
 }
     case 'GetServers.php':
       return respond(res, 200, 'community|' + arena.players + '|EU|2/');
@@ -993,7 +1015,21 @@ async function request(arena, req, res, clientOrigin) {
       return respond(res, 204, '');
     }
   }
-  if (pathname.startsWith('/content/_PHP/')) {
+  if (pathname === '/content/_PHP/capture-img') {
+  try {
+    const capId = String(url.searchParams.get('id') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    const imgPath = require('node:path').join(process.cwd(), 'data', 'captures', capId + '.jpg');
+    if (capId && fs.existsSync(imgPath)) {
+      const buf = fs.readFileSync(imgPath);
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'no-store');
+      res.statusCode = 200;
+      return res.end(buf);
+    }
+  } catch {}
+  return respond(res, 404, 'Not found');
+}
+if (pathname.startsWith('/content/_PHP/')) {
     if (!['GET','HEAD','POST'].includes(req.method)) return respond(res, 405, '');
     let fields;
     try {
@@ -1001,28 +1037,7 @@ async function request(arena, req, res, clientOrigin) {
     } catch (error) {
       return respond(res, error instanceof RangeError ? 413 : 400, 'Invalid request');
     }
-    if (pathname.endsWith('/UploadGameCapture.php') && fields && !fields.theFile) {
-  try {
-    const rawBuf = await new Promise((resolve) => {
-      const chunks = [];
-      let total = 0;
-      req.on('data', (c) => {
-        total += c.length;
-        if (total <= 650000) chunks.push(c);
-      });
-      req.on('end', () => resolve(Buffer.concat(chunks)));
-      req.on('error', () => resolve(Buffer.alloc(0)));
-    });
-    const soi = rawBuf.indexOf(Buffer.from([0xff, 0xd8]));
-    if (soi >= 0) {
-      const jpegBuf = rawBuf.subarray(soi);
-      if (jpegBuf.length > 100 && jpegBuf.length <= 600000) {
-        fields._rawJpegDataUrl = 'data:image/jpeg;base64,' + jpegBuf.toString('base64');
-      }
-    }
-  } catch {}
-}
-return api(arena, req.method, pathname.slice('/content/_PHP/'.length), fields, res);
+    return api(arena, req.method, pathname.slice('/content/_PHP/'.length), fields, res);
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return respond(res, 405, '');
   if (pathname === '/api/version') {
