@@ -23353,7 +23353,12 @@ SmartFoxServer.prototype.onLogin = function (_argument2184) {
     if ("JoinRoom" === this.ConnectMode) {
       let __coRetry = 0;
       const __tryJoin = () => {
+        if (!this.RoomId && typeof RoomCode !== 'undefined' && RoomCode) this.RoomId = RoomCode;
         let _value2654 = this.sfs && this.sfs.getRoomById ? this.sfs.getRoomById(this.RoomId) : null;
+        if (!_value2654 && this.sfs && this.sfs.roomManager && typeof this.sfs.roomManager.getRoomList === 'function') {
+          const __targetId = String(this.RoomId || (typeof RoomCode !== 'undefined' ? RoomCode : '') || '');
+          _value2654 = this.sfs.roomManager.getRoomList().find(r => r && (String(r.id) === __targetId || (typeof r.name === 'string' && r.name.split('|')[4] === __targetId))) || null;
+        }
         if (_value2654) {
           let _value2655 = "";
           this.Menu.script.mainMenu.EnterPasswordInput && (_value2655 = this.Menu.script.mainMenu.EnterPasswordInput.script.input.element ? this.Menu.script.mainMenu.EnterPasswordInput.script.input.element.value : this.Menu.script.mainMenu.EnterPasswordInput.script.input.value);
