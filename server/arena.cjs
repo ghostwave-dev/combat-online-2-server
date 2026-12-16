@@ -389,12 +389,19 @@ class Room {
       case 'health':
         return peer.send({t:'vars', id:peer.user.id, data:{Health:peer.user.vars.Health}});
       case 'chat': {
-        if (typeof data !== 'string' || now < peer.nextChat) return;
-        const message = data.replace(/[\u0000-\u001f\u007f\[\]<>|]/g,'').trim().slice(0, 100);
-        if (!message) return;
-        peer.nextChat = now + 700;
-        return this.broadcast({t, id: peer.user.id, data: message});
+    if (typeof data !== 'string' || now < peer.nextChat) return;
+    const message = data.replace(/[\u0000-\u001f\u007f\[\]<>|]/g,'').trim().slice(0, 100);
+    if (!message) return;
+    peer.nextChat = now + 700;
+    const payload = {t, id: peer.user.id, sender: peer.user.name, map: this.map && this.map.name ? this.map.name : '', data: message};
+    if (this.arena && this.arena.peers) {
+      for (const targetPeer of this.arena.peers) {
+        if (targetPeer && targetPeer.user) targetPeer.send(payload);
       }
+      return;
+    }
+    return this.broadcast(payload);
+  }
       case 'fx': {
         if (!isObject(data) || peer.user.vars.TeamName === 'Spectator' || !peer.user.vars.Health) return;
         if (data.cmd === 'SingleShot' && !this.trackFireRate(peer, now)) return;
@@ -501,6 +508,7 @@ class Arena {
     do { code = String(randomInt(10000000, 100000000)); }
     while ([...this.rooms.values()].some(room => room.code === code));
     const room = new Room(id, map, password, permanent, code, this.roundSeconds);
+    room.arena = this;
     this.rooms.set(id, room);
     return room;
   }
