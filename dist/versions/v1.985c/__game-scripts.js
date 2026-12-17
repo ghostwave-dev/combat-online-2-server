@@ -20352,7 +20352,7 @@ SmartFoxServer.prototype.ReInit = function () {
   this.ForceGetCacheOnLeaveRoom = false;
   this.IsParkour = false;
   this.IsPuzzle = false;
-  this.ParkourTime = 0;
+  try { const _pkMid = Number.isFinite(_value2530) && _value2530 > 0 ? String(_value2530) : (String(this.Id || (new URLSearchParams(window.location.search).get("mapid") || new URLSearchParams(window.location.search).get("room") || "default"))); if (_value2531 > 0) { const _pkKey = "co2_parkour_best_" + _pkMid; const _prevBest = parseInt(window.localStorage.getItem(_pkKey) || "0", 10); if (!_prevBest || _value2531 < _prevBest) { window.localStorage.setItem(_pkKey, String(_value2531)); } const _curBest = parseInt(window.localStorage.getItem(_pkKey) || String(_value2531), 10); const _bestMsg = "[color=\"#38BDF8\"]Map #" + _pkMid + " Best: [/color][color=\"#FFE357\"]" + _fmtPkTime(_curBest) + "[/color]"; if (this.AddChatMessage) this.AddChatMessage(_bestMsg); } } catch (_) {} this.ParkourTime = 0;
   this.RemoteSoundVolume = 1;
   this.RemoteSoundPitch = 1;
   this.quickChatUsers = [];
