@@ -20827,8 +20827,57 @@ SmartFoxServer.prototype.onPingPong = function (_argument1928) {
   _items89.push(new SFS2X.SFSUserVariable("Ping", _value2150));
   this.sfs.send(new SFS2X.SetUserVariablesRequest(_items89));
 };
+SmartFoxServer.prototype.__co2OwnConnPing = function () {
+  if (this.__co2OwnConnPingStarted) return;
+  this.__co2OwnConnPingStarted = true;
+  const self = this;
+  const samples = [];
+  setInterval(async () => {
+    try {
+      const t0 = performance.now();
+      await fetch(window.location.origin + '/healthz', { cache: 'no-store' }).catch(() => fetch('/content/_PHP/GetXP.php', { method: 'HEAD', cache: 'no-store' }));
+      let rawMs = Math.round(performance.now() - t0);
+      if (!Number.isFinite(rawMs) || rawMs < 1) rawMs = 12;
+      if (rawMs > 999) rawMs = 999;
+      samples.push(rawMs);
+      if (samples.length > 3) samples.shift();
+      const pingMs = Math.min(999, Math.max(1, Math.round(samples.reduce((a, b) => a + b, 0) / samples.length)));
+      if (self && self.sfs && typeof SFS2X !== 'undefined' && self.sfs.send && self.sfs.mySelf) {
+        self.sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", pingMs)]));
+      }
+      const me = self?.sfs?.mySelf || self?.mySelf;
+      if (me) {
+        if (typeof me.setVariable === 'function') {
+          me.setVariable("Ping", pingMs);
+        } else if (me.vars && typeof me.vars.set === 'function') {
+          me.vars.set("Ping", { type: "int", value: pingMs });
+        } else if (me.vars && typeof me.vars === "object") {
+          me.vars.Ping = { type: "int", value: pingMs };
+        }
+      }
+      if (Array.isArray(self?.PlayerListUI_temp)) {
+        for (const row of self.PlayerListUI_temp) {
+          const pingCell = row?.children?.[8];
+          const nameText = row?.children?.[5]?.element?.text;
+          if (pingCell?.element && (!me?.name || !nameText || nameText === me.name)) {
+            pingCell.element.text = String(pingMs);
+          }
+        }
+      }
+      if (self && self.app && self.app.root && typeof self.app.root.find === 'function') {
+        const list = self.app.root.find(n => n && n.name && /ping/i.test(n.name) && n.element && typeof n.element.text !== 'undefined');
+        if (Array.isArray(list)) {
+          for (const el of list) {
+            if (/^\d+$/.test(String(el.element.text).trim())) el.element.text = String(pingMs);
+          }
+        }
+      }
+    } catch (_) {}
+  }, 2000);
+};
 SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argument1930) {
   if (!_argument1930 || !_argument1929) return;
+  this.__co2OwnConnPing && this.__co2OwnConnPing();
   let _value2151 = _argument1930.children[2],
     _value2152 = _argument1930.children[3],
     _value2153 = _argument1930.children[4],
