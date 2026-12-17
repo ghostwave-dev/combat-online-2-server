@@ -219,7 +219,7 @@
    url.hash='group='+group
    if(location.pathname.startsWith('/versions/v1.985c/')){history.replaceState(null,'',url.pathname+url.search+url.hash);window.communityP2PRoomId=String(room.roomId);if(typeof current!=='undefined'&&current){current._x=0;current._fb?.()}window._communityActiveMainMenu?._p2pJoinRoom?.(String(room.roomId))}else{location.assign(url.href)}
   }finally{
-   connection?.close()
+   try{connection?.close()}catch{}
   }
  }
  async function gather(pc){
