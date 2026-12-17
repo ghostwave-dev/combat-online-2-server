@@ -50020,6 +50020,42 @@ window.COMMUNITY_ORIGIN = "";
     init.call(this);
     this.continent = 'EU';
     const menu = this.MainMenu;
+const bindP2P = (m) => {
+  if (!m) return;
+  window._communityActiveMainMenu = m;
+  m._p2pJoinRoom = (roomIdVal) => {
+    const numId = Number(roomIdVal);
+    if (!numId) return;
+    if (m.communityP2PJoinTimer) { clearTimeout(m.communityP2PJoinTimer); m.communityP2PJoinTimer = null; }
+    let tries = 0;
+    const tick = () => {
+      if (m.InGameResourcesDownloaded !== true || !m.SmartFoxServer) {
+        tries++;
+        if (tries >= 800) return;
+        m.communityP2PJoinTimer = setTimeout(tick, 50);
+        return;
+      }
+      m.communityP2PJoinTimer = null;
+      try { m.OpenStatus("JOINING ROOM..."); } catch (_) {}
+      if (window._communityConnection && typeof window._communityConnection.send === "function") {
+        if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); }
+        if (!window._communityConnection.mySelf) { window._communityConnection.send({ t: "hello", name: "" }); }
+        window._communityConnection.send({ t: "join", id: numId });
+      } else if (typeof window.PeerSocket === "function") {
+        const ps = new window.PeerSocket();
+        ps._fb?.();
+        ps.send(JSON.stringify({ t: "hello", name: "" }));
+        ps.send(JSON.stringify({ t: "join", id: numId }));
+      } else {
+        m.SmartFoxServer.TryJoinRoom({ _id: numId, id: numId, ip: "community", isPasswordProtected: false });
+      }
+    };
+    m.communityP2PJoinTimer = setTimeout(tick, 0);
+  };
+};
+bindP2P(menu);
+const walkRoot = (n) => { if (!n) return; if (n.script?.mainMenu) bindP2P(n.script.mainMenu); (n.children || []).forEach(walkRoot); };
+walkRoot(window.pc?.app?.root);
     // La ventana de cuenta es la original: login, registro y perfil del juego.
     setTimeout(() => {
       installCredit(menu);
