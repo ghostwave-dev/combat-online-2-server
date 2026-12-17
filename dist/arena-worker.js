@@ -297,7 +297,7 @@ class Room {
       } else if (vector(data.Position, 3, 500)) {
         const elapsed = Math.max(0, now - peer.lastPositionAt);
         const delta = vars.Position && Math.hypot(...data.Position.map((v,i) => v - vars.Position[i]));
-        const speedLimit = 3 + 0.045 * elapsed;
+        const speedLimit = 12 + 0.09 * elapsed;
         if (delta > speedLimit) this.reportViolation(peer, 'speed', now);
         else if (!peer.lastPositionAt || !delta || delta <= speedLimit) {
           patch.Position = data.Position;
