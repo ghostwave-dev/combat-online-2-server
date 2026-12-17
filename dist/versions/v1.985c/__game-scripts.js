@@ -24059,7 +24059,7 @@ SmartFoxServer.prototype.SendPlayerData = function (_argument2242) {
     shooting_Temp == _Shooting && true !== _argument2242 || (shooting_Temp = _Shooting, _items99.push(new SFS2X.SFSUserVariable("Shooting", _Shooting)));
   }
   let _thirdPerson = _player0.script.thirdPerson,
-    _value2771 = parseFloat(_thirdPerson.CamAngleY.toFixed(3));
+    _value2771 = parseFloat((Number.isFinite(Number(_thirdPerson && _thirdPerson.CamAngleY)) ? Number(_thirdPerson.CamAngleY) : 0).toFixed(3));
   CamAngleY_Temp == _value2771 && true !== _argument2242 || (CamAngleY_Temp = _value2771, _items99.push(new SFS2X.SFSUserVariable("CamAngleY", CamAngleY_Temp)));
   let _Acceleration = _player0.script.firstPersonMovement.Acceleration,
     _value2772 = 0;
