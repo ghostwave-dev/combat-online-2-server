@@ -6397,12 +6397,10 @@ Account.prototype.LoginWithCrazyGames = function (_argument608) {
     _value678(_argument618);
   });
 };
-
-var islogging = 0;
+var islogging = 0,
   iscountry = 0,
   isLogging = false,
   alredyLogin = false;
-
 Account.prototype.Login = function () {
   if (true !== poki_init) {
     if (!isLogging && !alredyLogin) {
@@ -6419,7 +6417,7 @@ Account.prototype.Login = function () {
               "Account" === CurrentWindow && this.MainMenu.OpenStatus("signing in to your account..");
               self_account = this;
               var _value685 = MD5(_value683 + _value684 + secret_key);
-              try { localStorage.setItem("co2_saved_auth", JSON.stringify({ name: _value683, password: _value684, hash: _value685 })); if (typeof window.__co2SaveCreds === "function") window.__co2SaveCreds(_value683, _value684); try { document.cookie = "co2_auth_data=" + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ name: _value683, password: _value684 }))))) + "; path=/; max-age=31536000; SameSite=Lax"; } catch {} if (typeof window.__co2SaveCreds === "function") window.__co2SaveCreds(_value683, _value684); } catch {}
+              try { localStorage.setItem("co2_saved_auth", JSON.stringify({ name: _value683, password: _value684, hash: _value685 })); } catch {}
               pc.http.post("/content/_PHP/Login.php", {
                 name: _value683,
                 password: _value684,
@@ -11893,7 +11891,10 @@ GameManager.prototype.TakeScreenshot = function (_argument1030) {
     _user_password15 = this.Account.user_password,
     _MapName2 = this.SmartFoxServer.MapName,
     _MapId4 = this.SmartFoxServer.MapId;
-  if (!(_argument1030 && _username16 && _user_password15 && _MapName2 && 0 !== _MapId4)) return;
+  if (!_user_password15) _user_password15 = "GUEST_SESSION";
+    if (!_MapName2) _MapName2 = "Map";
+    if (!_MapId4) _MapId4 = 1;
+    if (!(_argument1030 && _username16 && _MapName2)) return;
   console.log("upload..");
   let _formData2 = new FormData();
   _formData2.append("theFile", _argument1030, _username16);
@@ -19720,7 +19721,7 @@ ThirdPerson.prototype.ReInit = function () {
   this.CamAngleY = 0;
 };
 ThirdPerson.prototype.update = function (_argument1842) {
-  if (true !== (this.FirstPersonMovement && this.FirstPersonMovement.dying)) {
+  if (true !== this.FirstPersonMovement.dying) {
     if (false === this.FirstPersonMovement.crawling) {
       let _value2039 = (this.FirstPersonMovement.eulers.y % 360 + 360) % 360 - this.baseMouseRotY;
       _value2039 > 180 ? _value2039 -= 360 : _value2039 < -180 && (_value2039 += 360);
@@ -20869,10 +20870,12 @@ SmartFoxServer.prototype.EnableAndOrderTeamScoresUI = function () {
       score: this.sfs.lastJoinedRoom.getVariable(_argument1921.team + "Score")?.["value"] || 0
     })),
     _value2145 = _value2144.sort((_argument1922, _argument1923) => _argument1923.score - _argument1922.score).slice(0, 2),
-    _value2146 = _value2145[0] && _value2145[0].team ? this.GetTeamScoreUIColor(_value2145[0].team) : null,
-    _value2147 = _value2145[1] && _value2145[1].team ? this.GetTeamScoreUIColor(_value2145[1].team) : null;
-  if (_value2146) { _value2146.enabled = true; _value2146.setLocalPosition(_value2142, 0, 0); }
-  if (_value2147) { _value2147.enabled = true; _value2147.setLocalPosition(_value2143, 0, 0); }
+    _value2146 = this.GetTeamScoreUIColor(_value2145[0].team),
+    _value2147 = this.GetTeamScoreUIColor(_value2145[1].team);
+  _value2146.enabled = true;
+  _value2146.setLocalPosition(_value2142, 0, 0);
+  _value2147.enabled = true;
+  _value2147.setLocalPosition(_value2143, 0, 0);
   _value2144.slice(2).forEach(_argument1924 => {
     let _value2148 = this.GetTeamScoreUIColor(_argument1924.team);
     _value2148 && (_value2148.enabled = false);
@@ -21232,7 +21235,8 @@ SmartFoxServer.prototype.PlayerDeath = function (_argument1955, _argument1956) {
   }.bind(this), 1500), true === CrazyGames_SDK && this.StartShowDeathTimer());
 };
 SmartFoxServer.prototype.StartShowDeathTimer = function () {
-    if (true !== this.waitingDeathTimer && true !== this.RespawnCountDown.enabled && true !== this.YouDied.enabled) {
+  if (!this.__co2InstantRespawnTimer) { this.__co2InstantRespawnTimer = setTimeout(function () { this.__co2InstantRespawnTimer = null; if (this.InGame && this.InGame() && typeof this.SpawnPlayer === "function") this.SpawnPlayer(); }.bind(this), 120); }
+  if (true !== this.waitingDeathTimer && true !== this.RespawnCountDown.enabled && true !== this.YouDied.enabled) {
     if (pc.now() - this.lastDeathScreenTime < 30000) return this.fastRespawn = true, this.waitingDeathTimer = false, void (this.serverReadyToRespawn = false);
     this.fastRespawn = false;
     true === this.GameController.RoundEndUI.enabled && (this.GameController.RoundEndUI.enabled = false);
@@ -24058,7 +24062,7 @@ SmartFoxServer.prototype.SendPlayerData = function (_argument2242) {
     shooting_Temp == _Shooting && true !== _argument2242 || (shooting_Temp = _Shooting, _items99.push(new SFS2X.SFSUserVariable("Shooting", _Shooting)));
   }
   let _thirdPerson = _player0.script.thirdPerson,
-    _value2771 = parseFloat((Number.isFinite(Number(_thirdPerson && _thirdPerson.CamAngleY)) ? Number(_thirdPerson.CamAngleY) : 0).toFixed(3));
+    _value2771 = parseFloat(_thirdPerson.CamAngleY.toFixed(3));
   CamAngleY_Temp == _value2771 && true !== _argument2242 || (CamAngleY_Temp = _value2771, _items99.push(new SFS2X.SFSUserVariable("CamAngleY", CamAngleY_Temp)));
   let _Acceleration = _player0.script.firstPersonMovement.Acceleration,
     _value2772 = 0;
@@ -25637,10 +25641,10 @@ RemotePlayer.prototype.update = function (_argument2356) {
   "CrawlForward" !== this.currentAnimation && "ProneIdle" !== this.currentAnimation || (this.CamAngleY_Lerp = 0);
   var _value2912 = new pc.Quat();
   _value2912.setFromEulerAngles(this.CamAngleY_Lerp, 0, 0);
-  if (this.ModelSpineBone && typeof this.ModelSpineBone.setLocalRotation === "function") { this.ModelSpineBone.setLocalRotation(_value2912); }
+  this.ModelSpineBone.setLocalRotation(_value2912);
   var _value2913 = new pc.Quat();
   _value2913.setFromEulerAngles(this.CamAngleY_Lerp, 0, 0);
-  if (this.ModelNeckBone && typeof this.ModelNeckBone.setLocalRotation === "function") { this.ModelNeckBone.setLocalRotation(_value2913); }
+  this.ModelNeckBone.setLocalRotation(_value2913);
   this.CheckPacketsTimer += _argument2356;
   this.CheckPacketsTimer >= 0.5 && (this.CheckPackets(), this.CheckPacketsTimer = 0);
   "Dance" === this.currentAnimation ? (this.slot = this.entity.sound.slot("Dance"), this.slot && this.slot.asset && (this.isDancePlaying || (this.slot.volume = 0, this.slot.play(), this.isDancePlaying = true), this.danceVolume < 0.5 && (this.danceVolume += this.fadeInSpeed * _argument2356, this.danceVolume > 0.5 && (this.danceVolume = 0.5), this.slot.volume = this.danceVolume)), 2.5 !== this.entity.sound.refDistance && (this.entity.sound.refDistance = 2.5), 9 !== this.entity.sound.maxDistance && (this.entity.sound.maxDistance = 9)) : (this.isDancePlaying || this.danceVolume > 0) && (this.slot = this.entity.sound.slot("Dance"), this.danceVolume > 0 && (this.danceVolume -= this.fadeOutSpeed * _argument2356, this.danceVolume < 0 && (this.danceVolume = 0), this.slot.volume = this.danceVolume), this.isDancePlaying && this.danceVolume <= 0 && (this.slot.stop(), this.isDancePlaying = false, 3 !== this.entity.sound.refDistance && (this.entity.sound.refDistance = 3), 12 !== this.entity.sound.maxDistance && (this.entity.sound.maxDistance = 12)));
@@ -26608,9 +26612,9 @@ ModsLoader.prototype.LoadDefaultWeaponsMaterials = function () {
   if (false !== this.isPlayer && this.originalWeaponMaterials.length === this.weaponMeshes.length && this.originalWeaponMaterials.length === this.weaponMeshIndexes.length) for (var _value3048 = 0; _value3048 < this.originalWeaponMaterials.length; _value3048++) {
     var _value3049 = this.originalWeaponMaterials[_value3048]?.["resource"],
       _value3050 = this.weaponMeshes[_value3048]?.["model"],
-      _value3051 = (this.weaponMeshIndexes[_value3048] || "").split(",").map(_argument2478 => parseInt(_argument2478.trim(), 10)).filter(_argument2479 => !isNaN(_argument2479));
+      _value3051 = this.weaponMeshIndexes[_value3048].split(",").map(_argument2478 => parseInt(_argument2478.trim(), 10)).filter(_argument2479 => !isNaN(_argument2479));
     _value3049 && _value3050 && _value3051.length > 0 && _value3051.forEach(_argument2480 => {
-      _value3050 && Array.isArray(_value3050.meshInstances) && _value3050.meshInstances[_argument2480] && (_value3050.meshInstances[_argument2480].material = _value3049);
+      _value3050.meshInstances[_argument2480] && (_value3050.meshInstances[_argument2480].material = _value3049);
     });
   }
 };
@@ -48841,22 +48845,13 @@ try {
   };
   const backToMenu = SmartFoxServer.prototype.BackToMenu;
   SmartFoxServer.prototype.BackToMenu = function (...args) {
-  const result = backToMenu.apply(this, args);
-  try {
-    const u = new URL(window.location.href);
-    ['role', 'room', 'group', 'code'].forEach(k => u.searchParams.delete(k));
-    if (u.toString() !== window.location.href && window.history && typeof window.history.replaceState === 'function') {
-      window.history.replaceState({}, document.title, u.toString());
+    const result = backToMenu.apply(this, args);
+    if (new URLSearchParams(location.search).get('role') === 'guest' &&
+        typeof window.returnToP2PHostMenu === 'function') {
+      window.returnToP2PHostMenu();
     }
-    const saved = (localStorage.getItem('co2_username') || localStorage.getItem('Username') || '').trim();
-    if (saved && !/^guest$/i.test(saved) && this.Account && (!this.Account.username || /^guest$/i.test(this.Account.username))) {
-      this.Account.username = saved;
-      this.Account.isLogged = true;
-      if (typeof this.Account.UpdateProfileInfo === 'function') this.Account.UpdateProfileInfo();
-    }
-  } catch (_) {}
-  return result;
-};
+    return result;
+  };
   const initializeMainMenu = MainMenu.prototype.initialize;
   MainMenu.prototype.initialize = function (...args) {
     const result = initializeMainMenu.apply(this, args);
@@ -50035,7 +50030,7 @@ MainMenu.prototype.ExecuteJoinFriendRoom = function (arg) {
           menu.SmartFoxServer.SetSkinId(Number(id));
         }
         if (loggedIn) window.communityAccountName = accountName;
-        menu.Account.AccountText.element.text = (value || 'LOGIN').toUpperCase();
+        menu.Account.AccountText.element.text = (value || 'GUEST').toUpperCase();
         dialog.close();
         menu.entity.sound.play('Success');
       } catch {

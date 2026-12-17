@@ -422,7 +422,7 @@ async function saveAuthStore(store) {
 
 function buildLoginDone(username, token, stats) {
   const st = stats || { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
-  return ['Login Done', '1', 'player', username, '', String(st.kills ?? 0), String(st.deaths ?? 0), String(st.xp ?? 0), 'INT', 'GLOBAL', 'false', 'false', '', '0', '0', '0', String(st.pp ?? 0), String(st.zp ?? 0), String(st.sp ?? 0), String(st.vp ?? 0), token].join('|');
+  return ['Login Done', '1', 'player', username, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp, token].join('|');
 }
 
 function api(arena, method, route, fields, res) {
@@ -453,14 +453,6 @@ function api(arena, method, route, fields, res) {
         if (officialAvailable()) {
           try {
             const text = await officialText('Login.php', {name: fields.name, password: fields.password, hash: fields.hash});
-      if (typeof text === 'string' && text.includes('Login Done')) {
-        const auth = await loadAuthStore();
-        const key = String(fields.name).trim().toLowerCase();
-        if (!auth.users[key] && String(fields.password).length >= 3) {
-          auth.users[key] = { username: String(fields.name).trim(), passwordHash: hashPassword(String(fields.password)) };
-          await saveAuthStore(auth);
-        }
-      }
             // El servidor responde "Login Done|..." o un aviso de texto
             // ("User does not exist"). El cliente ya interpreta ambos.
             if (text && text.trim()) return respond(res, 200, text);
@@ -568,52 +560,19 @@ case 'PreParkourV2.php': {
   }
 }
 case 'UploadGameCapture.php': {
-  return (async () => {
   try {
     const fsMod = require('node:fs');
     const pathMod = require('node:path');
     const q = (typeof url !== 'undefined' && url && url.searchParams) ? url.searchParams : new URLSearchParams('');
     const bodyFields = (typeof fields !== 'undefined' && fields && typeof fields === 'object') ? fields : {};
-    let user = String(bodyFields.user ?? bodyFields.username ?? q.get('user') ?? q.get('username') ?? '').trim();
-    if (!user || /^guest/i.test(user)) {
-      try {
-        const st = await loadAuthStore();
-        const sessList = Object.values((st && st.sessions) || {})
-          .filter(x => x && x.username && !/^guest/i.test(String(x.username).trim()))
-          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-        if (sessList.length > 0) user = String(sessList[0].username).trim();
-      } catch {}
-    }
-    if (!user) user = 'Player';
+    const user = String(bodyFields.user ?? q.get('user') ?? 'Guest').trim() || 'Guest';
     const mapname = String(bodyFields.mapname ?? q.get('mapname') ?? 'Arena').trim() || 'Arena';
     const mapid = String(bodyFields.mapid ?? q.get('mapid') ?? '0').trim() || '0';
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
-    const formattedUtc = now.getUTCFullYear() + '-' + pad(now.getUTCMonth() + 1) + '-' + pad(now.getUTCDate())
-      + ' ' + pad(now.getUTCHours()) + ':' + pad(now.getUTCMinutes()) + ':' + pad(now.getUTCSeconds()) + ' UTC';
+    const formattedDate = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
 
     const dataDir = pathMod.join(process.cwd(), 'data');
-    const lastPlayerPath = pathMod.join(dataDir, 'last_player.json');
-    if (user && !/^guest/i.test(user)) {
-      try { fsMod.writeFileSync(lastPlayerPath, JSON.stringify({ user, updatedAt: Date.now() }), 'utf8'); } catch {}
-    } else {
-      try {
-        if (fsMod.existsSync(lastPlayerPath)) {
-          const lp = JSON.parse(fsMod.readFileSync(lastPlayerPath, 'utf8'));
-          if (lp && lp.user && !/^guest/i.test(String(lp.user).trim())) user = String(lp.user).trim();
-        }
-      } catch {}
-      if (!user || /^(guest|player)$/i.test(user)) {
-      try {
-        const st = await loadAuthStore();
-        const sessList = Object.values((st && st.sessions) || {})
-          .filter(x => x && x.username && !/^(guest|player)$/i.test(String(x.username).trim()))
-          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-        if (sessList.length > 0) user = String(sessList[0].username).trim();
-      } catch {}
-    }
-    if (!user) user = 'Player';
-    }
     const capDir = pathMod.join(dataDir, 'captures');
     const storePath = pathMod.join(dataDir, 'captures.json');
     fsMod.mkdirSync(capDir, { recursive: true });
@@ -639,7 +598,7 @@ case 'UploadGameCapture.php': {
         }
       }
     }
-    if (imgBuf && imgBuf.length > 100 && imgBuf.length <= 2000000) {
+    if (imgBuf && imgBuf.length > 100 && imgBuf.length <= 1500000) {
       fsMod.writeFileSync(pathMod.join(capDir, capId + '.jpg'), imgBuf);
       hasImage = true;
     }
@@ -657,10 +616,10 @@ case 'UploadGameCapture.php': {
       user,
       mapname,
       mapid,
-      formattedDate: formattedUtc,
+      formattedDate,
       hasImage
     });
-    if (list.length > 50) list.length = 50;
+    if (list.length > 25) list.length = 25;
     fsMod.writeFileSync(storePath, JSON.stringify(list, null, 2), 'utf8');
     globalThis.__co2Captures = list;
     return respond(res, 200, '[color="#5bdb29"]Screenshot saved (' + mapname + ')![/color]');
@@ -668,7 +627,6 @@ case 'UploadGameCapture.php': {
     console.error('UploadGameCapture error:', err && err.message ? err.message : err);
     return respond(res, 200, '[color="#5bdb29"]Screenshot saved![/color]');
   }
-  })();
 }
 case 'ViewCaptures.php': {
   const fsMod = require('node:fs');
@@ -692,7 +650,7 @@ case 'ViewCaptures.php': {
         const whenText = esc(c.formattedDate || c.time || '');
         return '<div style="background:#1a202c;border:1px solid #2d3748;border-radius:10px;padding:14px;margin-bottom:16px;max-width:500px;">'
           + imgTag
-          + '<div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:4px;">Player: ' + esc((!c.user || /^guest$/i.test(String(c.user).trim())) ? 'Player' : c.user) + '</div>'
+          + '<div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:4px;">Player: ' + esc(c.user) + '</div>'
           + '<div style="font-size:14px;color:#cbd5e1;margin-bottom:4px;">Map: ' + esc(c.mapname) + ' (ID ' + esc(c.mapid) + ')</div>'
           + '<div style="font-size:13px;color:#94a3b8;">Date &amp; time: ' + whenText + '</div>'
           + '</div>';
@@ -758,10 +716,6 @@ case 'ViewCaptures.php': {
           const key = name.toLowerCase();
           if (store.users[key]) return respond(res, 200, 'Duplicate entry');
           store.users[key] = { username: name, passwordHash: hashPassword(password) };
-      if (!store.stats || typeof store.stats !== 'object') store.stats = {};
-      if (!store.stats[key]) {
-        store.stats[key] = { kills: 0, deaths: 0, xp: 0, pp: 0, zp: 0, sp: 0, vp: 0 };
-      }
           await saveAuthStore(store);
           return respond(res, 200, 'Success');
         } catch (err) {
@@ -783,10 +737,6 @@ case 'ViewCaptures.php': {
           if (!verifyPassword(password, user.passwordHash)) return respond(res, 200, 'Password is incorrect');
           const token = crypto.randomBytes(24).toString('hex');
           store.sessions[token] = { username: user.username, updatedAt: Date.now() };
-      if (!store.stats || typeof store.stats !== 'object') store.stats = {};
-      if (!store.stats[name.toLowerCase()]) {
-        store.stats[name.toLowerCase()] = { kills: 0, deaths: 0, xp: 0, pp: 0, zp: 0, sp: 0, vp: 0 };
-      }
           await saveAuthStore(store);
           return respond(res, 200, buildLoginDone(user.username, token, getUserStats(store, user.username)));
         } catch (err) {
@@ -885,11 +835,13 @@ case 'ViewCaptures.php': {
           const users = Object.values(store.users || {})
             .filter(u => u && u.username && !/^guest\d*$/i.test(String(u.username).trim()));
 
-          const requested = [fields.name, fields.username, fields.user, fields.player, fields.target, fields.id].find(v => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
+          const requested = [fields.name, fields.username, fields.user, fields.player, fields.target]
+            .find(v => typeof v === 'string' && v.trim().length > 0 && !/^guest\d*$/i.test(v.trim()))?.trim() || '';
 
           let targetUser = requested;
-          if (!targetUser && token && store.sessions && store.sessions[token] && store.sessions[token].username) targetUser = store.sessions[token].username;
-          if (!targetUser) targetUser = 'Guest';
+          if (!targetUser && sessions.length > 0) targetUser = sessions[0].username;
+          if (!targetUser && users.length > 0) targetUser = users[0].username;
+          if (!targetUser) targetUser = 'Player';
 
           const st = typeof getCo2UserStats === 'function'
             ? getCo2UserStats(store, targetUser)
@@ -967,7 +919,19 @@ case 'ViewCaptures.php': {
             if (byIdKey) targetUser = store.users[byIdKey].username;
           }
 
-          if (!targetUser) targetUser = 'Guest';
+          if (!targetUser && store.sessions) {
+            const latest = Object.values(store.sessions)
+              .filter(s => s && s.username)
+              .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+            if (latest) targetUser = latest.username;
+          }
+
+          if (!targetUser && store.users) {
+            const firstKey = Object.keys(store.users)[0];
+            if (firstKey && store.users[firstKey]?.username) {
+              targetUser = store.users[firstKey].username;
+            }
+          }
 
           const key = String(targetUser || '').toLowerCase();
           if (key && rawId && store.users && store.users[key] && !store.users[key].id) {
@@ -1043,14 +1007,14 @@ case 'ViewCaptures.php': {
             targetUser = store.sessions[token].username || '';
           }
           const key = String(targetUser || '').toLowerCase();
-          const foundUser = (key && store.users && store.users[key] && store.users[key].username) || targetUser || 'Guest';
+          const foundUser = key && store.users && store.users[key] ? store.users[key].username : (targetUser || 'Player');
           const st = typeof getCo2UserStats === 'function'
             ? getCo2UserStats(store, foundUser)
             : { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
           return respond(res, 200, ['Login Done', '1', 'player', foundUser, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp].join('|'));
         } catch (err) {
           console.error('GetUserInfo.php error:', err.message);
-          return respond(res, 200, 'Login Done|1|player|Player||0|0|0|IT|EU|false|false||0|0|0|15|15|15|15');
+          return respond(res, 200, 'Login Done|1|player|Player||48|16|6500|IT|EU|false|false||0|0|0|15|15|15|15');
         }
       })();
     }
