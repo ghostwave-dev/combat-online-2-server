@@ -1057,14 +1057,14 @@ case 'ViewCaptures.php': {
             targetUser = store.sessions[token].username || '';
           }
           const key = String(targetUser || '').toLowerCase();
-          const foundUser = key && store.users && store.users[key] ? store.users[key].username : (targetUser || 'Player');
+          const foundUser = (key && store.users && store.users[key] && store.users[key].username) || targetUser || 'Guest';
           const st = typeof getCo2UserStats === 'function'
             ? getCo2UserStats(store, foundUser)
             : { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
           return respond(res, 200, ['Login Done', '1', 'player', foundUser, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp].join('|'));
         } catch (err) {
           console.error('GetUserInfo.php error:', err.message);
-          return respond(res, 200, 'Login Done|1|player|Player||48|16|6500|IT|EU|false|false||0|0|0|15|15|15|15');
+          return respond(res, 200, 'Login Done|1|player|Player||0|0|0|IT|EU|false|false||0|0|0|15|15|15|15');
         }
       })();
     }
