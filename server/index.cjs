@@ -530,7 +530,17 @@ case 'PreParkourV2.php': {
     if (!Number.isFinite(mapid) || mapid <= 0 || !Number.isFinite(timeVal) || timeVal <= 0) {
       return respond(res, 400, JSON.stringify({ ok: false, error: 'Invalid parkour parameters' }), json);
     }
-    if (!globalThis.__co2ParkourRecords) globalThis.__co2ParkourRecords = new Map();
+    if (!globalThis.__co2ParkourRecords) {
+  globalThis.__co2ParkourRecords = new Map();
+  try {
+    const fsP = require("node:fs"), pathP = require("node:path");
+    const recFile = pathP.join(process.cwd(), "data", "parkour-records.json");
+    if (fsP.existsSync(recFile)) {
+      const arr = JSON.parse(fsP.readFileSync(recFile, "utf8"));
+      if (Array.isArray(arr)) for (const e of arr) if (e && e.mapid && e.username) globalThis.__co2ParkourRecords.set(String(e.mapid) + ":" + String(e.username).toLowerCase(), e);
+    }
+  } catch {}
+}
     const key = String(mapid) + ':' + username.toLowerCase();
     const prevEntry = globalThis.__co2ParkourRecords.get(key);
     const prevTime = prevEntry ? prevEntry.time : Infinity;
@@ -543,6 +553,7 @@ case 'PreParkourV2.php': {
       updatedAt: Date.now()
     });
     const expires = Math.floor(Date.now() / 1000) + 300;
+    try { const fsP = require("node:fs"), pathP = require("node:path"); const dirP = pathP.join(process.cwd(), "data"); fsP.mkdirSync(dirP, { recursive: true }); fsP.writeFileSync(pathP.join(dirP, "parkour-records.json"), JSON.stringify(Array.from(globalThis.__co2ParkourRecords.values()), null, 2)); } catch {}
     const sig = Buffer.from(username + ':' + mapid + ':' + bestTime + ':' + expires).toString('base64url');
     return respond(res, 200, JSON.stringify({
       ok: true,
