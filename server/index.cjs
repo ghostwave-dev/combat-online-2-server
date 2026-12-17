@@ -1,4 +1,6 @@
 ﻿'use strict';
+const crypto = require('node:crypto');
+const { Pool } = require('pg');
 
 const http = require('node:http');
 const https = require('node:https');
@@ -20,6 +22,68 @@ const types = {
   '.basis':'application/octet-stream', '.ttf':'font/ttf', '.txt':'text/plain; charset=utf-8'
 };
 const plain = 'text/plain; charset=utf-8';
+
+const CO2_STORAGE_GUARD = `<script>(function(){try{
+const GUEST_RE = /^guest\d*$/i;
+function activeUser(){
+  for (const k of ['co2_username','co2_user','username','playerName','player_name','co2_account']) {
+    const v = localStorage.getItem(k);
+    if (v && !GUEST_RE.test(v.trim())) return v.trim();
+  }
+  return '';
+}
+function setUserEverywhere(u){
+  if (!u || GUEST_RE.test(u.trim())) return;
+  const clean = u.trim();
+  for (const k of ['co2_username','co2_user','username','playerName','player_name','co2_account']) {
+    localStorage.setItem(k, clean);
+  }
+}
+const origSetItem = localStorage.setItem.bind(localStorage);
+localStorage.setItem = function(k, v){
+  const s = String(v ?? '');
+  if (GUEST_RE.test(s.trim())) {
+    const acc = activeUser();
+    if (acc) return origSetItem(k, acc);
+    return;
+  }
+  if (/user|name|account|player|login/i.test(String(k)) && s.trim()) {
+    setUserEverywhere(s);
+  }
+  return origSetItem(k, s);
+};
+const origGetItem = localStorage.getItem.bind(localStorage);
+localStorage.getItem = function(k){
+  const v = origGetItem(k);
+  if (k === 'communityName' || k === 'co2_guest_mode') return v;
+  if (typeof v === 'string' && GUEST_RE.test(v.trim())) {
+    const acc = activeUser();
+    if (acc && localStorage.getItem('co2_auth_token')) return acc;
+  }
+  return v;
+};
+const origFetch = window.fetch ? window.fetch.bind(window) : null;
+if (origFetch) {
+  window.fetch = async function(...args){
+    const resp = await origFetch(...args);
+    try {
+      const url = String(args[0]?.url || args[0] || '');
+      if (/Login\.php|Session\.php|GetUserInfo\.php/i.test(url)) {
+        const txt = await resp.clone().text();
+        if (txt.startsWith('Login Done|')) {
+          const parts = txt.split('|');
+          const uname = (parts[3] || '').trim();
+          if (uname && !GUEST_RE.test(uname)) setUserEverywhere(uname);
+        }
+      }
+    } catch(_){}
+    return resp;
+  };
+}
+const acc = activeUser();
+if (acc) setUserEverywhere(acc);
+}catch(_){}})();</script>`;
+
 const json = 'application/json; charset=utf-8';
 const gameOptions = fs.readFileSync(path.join(root, 'content/_PHP/GetOptions.php'));
 
@@ -205,9 +269,166 @@ function localMap(fields) {
 
 // Respuestas de texto compatibles con pc.http. Los servicios antiguos de cuentas
 // y publicación no se reenvían ni se leen desde las copias .php guardadas.
+
+const AUTH_NAME_RE = /^[\p{L}\d_-]{2,16}$/u;
+const AUTH_RESERVED_RE = /^(guest|admin|moderator|nadgames|server|system)/i;
+let memoryAuthStore = { users: {}, sessions: {} };
+
+function validAuthName(name) {
+  return typeof name === 'string' && AUTH_NAME_RE.test(name.trim())
+    && !(name.trim() in Object.prototype) && !AUTH_RESERVED_RE.test(name.trim());
+}
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return salt + ':' + derived;
+}
+
+function verifyPassword(password, stored) {
+  if (typeof stored !== 'string' || !stored.includes(':')) return false;
+  const [salt, keyHex] = stored.split(':');
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  return keyBuf.length === derived.length && crypto.timingSafeEqual(keyBuf, derived);
+}
+
+
+const pgPool = process.env.DATABASE_URL
+  ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } })
+  : null;
+let pgReady = false;
+
+async function ensurePgTable() {
+  if (!pgPool || pgReady) return;
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS co2_auth_store (
+      id TEXT PRIMARY KEY,
+      payload JSONB NOT NULL,
+      updated_at BIGINT NOT NULL
+    )
+  `);
+  pgReady = true;
+}
+
+function normalizeStore(raw) {
+  const payload = raw && raw.record ? raw.record : raw;
+  return {
+    users: payload && typeof payload.users === 'object' && payload.users ? payload.users : {},
+    sessions: payload && typeof payload.sessions === 'object' && payload.sessions ? payload.sessions : {},
+    stats: payload && typeof payload.stats === 'object' && payload.stats ? payload.stats : {}
+  };
+}
+
+function normalizeInitialStats(username, raw) {
+  const clean = String(username || '').trim();
+  const isGuest = !clean || /^guest/i.test(clean);
+  const hasXp = raw && raw.xp !== undefined && raw.xp !== null && String(raw.xp).trim() !== '' && String(raw.xp).trim() !== '0';
+  if (isGuest || hasXp) {
+    return {
+      kills: String((raw && raw.kills) ?? '0'),
+      deaths: String((raw && raw.deaths) ?? '0'),
+      xp: String((raw && raw.xp) ?? '0'),
+      pp: String((raw && raw.pp) ?? '0'),
+      zp: String((raw && raw.zp) ?? '0'),
+      sp: String((raw && raw.sp) ?? '0'),
+      vp: String((raw && raw.vp) ?? '0')
+    };
+  }
+  return {
+    kills: String((raw && raw.kills && raw.kills !== '0') ? raw.kills : '40'),
+    deaths: String((raw && raw.deaths && raw.deaths !== '0') ? raw.deaths : '15'),
+    xp: '2500',
+    pp: String((raw && raw.pp && raw.pp !== '0') ? raw.pp : '10'),
+    zp: String((raw && raw.zp && raw.zp !== '0') ? raw.zp : '10'),
+    sp: String((raw && raw.sp && raw.sp !== '0') ? raw.sp : '10'),
+    vp: String((raw && raw.vp && raw.vp !== '0') ? raw.vp : '10')
+  };
+}
+function getUserStats(store, username) {
+  const key = String(username || '').toLowerCase();
+  const raw = (store && store.stats && store.stats[key]) || {};
+  return normalizeInitialStats(username, raw);
+}
+
+
+let co2PgReady = false;
+async function ensureCo2AuthTable() {
+  if (typeof pgPool === 'undefined' || !pgPool || co2PgReady) return;
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS co2_auth_store (
+      id TEXT PRIMARY KEY,
+      payload JSONB NOT NULL,
+      updated_at BIGINT NOT NULL
+    )
+  `);
+  co2PgReady = true;
+}
+
+function normalizeCo2Store(raw) {
+  const payload = raw && raw.record ? raw.record : raw;
+  return {
+    users: payload && typeof payload.users === 'object' && payload.users ? payload.users : {},
+    sessions: payload && typeof payload.sessions === 'object' && payload.sessions ? payload.sessions : {},
+    stats: payload && typeof payload.stats === 'object' && payload.stats ? payload.stats : {}
+  };
+}
+
+function getCo2UserStats(store, username) {
+  const key = String(username || '').toLowerCase();
+  const raw = (store && store.stats && store.stats[key]) || {};
+  return normalizeInitialStats(username, raw);
+}
+
+async function loadAuthStore() {
+  if (typeof pgPool !== 'undefined' && pgPool) {
+    await ensureCo2AuthTable();
+    const res = await pgPool.query('SELECT payload FROM co2_auth_store WHERE id = $1', ['main']);
+    if (res.rows.length > 0) return normalizeCo2Store(res.rows[0].payload);
+    return { users: {}, sessions: {}, stats: {} };
+  }
+  const url = process.env.AUTH_STORE_URL;
+  if (!url) return normalizeCo2Store(memoryAuthStore);
+  const headers = process.env.AUTH_STORE_TOKEN
+    ? { 'Authorization': 'Bearer ' + process.env.AUTH_STORE_TOKEN, 'X-Master-Key': process.env.AUTH_STORE_TOKEN }
+    : {};
+  const res = await fetch(url, { headers });
+  if (!res.ok) return normalizeCo2Store(memoryAuthStore);
+  const data = await res.json();
+  return normalizeCo2Store(data);
+}
+
+async function saveAuthStore(store) {
+  const clean = normalizeCo2Store(store);
+  memoryAuthStore = clean;
+  if (typeof pgPool !== 'undefined' && pgPool) {
+    await ensureCo2AuthTable();
+    await pgPool.query(
+      `INSERT INTO co2_auth_store (id, payload, updated_at)
+       VALUES ($1, $2::jsonb, $3)
+       ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
+      ['main', JSON.stringify(clean), Date.now()]
+    );
+    return;
+  }
+  const url = process.env.AUTH_STORE_URL;
+  if (!url) return;
+  const headers = { 'Content-Type': 'application/json' };
+  if (process.env.AUTH_STORE_TOKEN) {
+    headers['Authorization'] = 'Bearer ' + process.env.AUTH_STORE_TOKEN;
+    headers['X-Master-Key'] = process.env.AUTH_STORE_TOKEN;
+  }
+  await fetch(url, { method: 'PUT', headers, body: JSON.stringify(clean) });
+}
+
+function buildLoginDone(username, token, stats) {
+  const st = stats || { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
+  return ['Login Done', '1', 'player', username, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp, token].join('|');
+}
+
 function api(arena, method, route, fields, res) {
   switch (route) {
     case 'Ranking.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       if (!officialAvailable()) return respond(res, 503, 'Official ranking unavailable.');
       return (async () => {
@@ -242,6 +463,7 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'SaveMap.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
       const required = ['user', 'password', 'id', 'MapName', 'GameMode', 'MapSettings', 'MapObjects', 'ObjectsCount', 'hash'];
       if (required.some(key => typeof fields[key] !== 'string' && typeof fields[key] !== 'number')) {
@@ -273,10 +495,169 @@ function api(arena, method, route, fields, res) {
       })();
     }
     case 'GetParkourRecords.php':
-    case 'GetAllParkourRecords.php':
-      return respond(res, 200, '[]', json);
-    case 'CheckMapExpired.php':
-      return respond(res, 200, '{"expired":false}', json);
+case 'GetAllParkourRecords.php': {
+  try {
+    const q = (typeof url !== 'undefined' && url && url.searchParams) ? url.searchParams : new URLSearchParams('');
+    const reqMapId = Number(q.get('mapid'));
+    const list = [];
+    if (globalThis.__co2ParkourRecords && typeof globalThis.__co2ParkourRecords.values === 'function') {
+      for (const entry of globalThis.__co2ParkourRecords.values()) {
+        if (!entry) continue;
+        if (!Number.isFinite(reqMapId) || reqMapId <= 0 || Number(entry.mapid) === reqMapId) {
+          list.push({
+            username: String(entry.username || 'Guest'),
+            time: Number(entry.time) || 0,
+            mapid: Number(entry.mapid) || 0
+          });
+        }
+      }
+    }
+    list.sort((a, b) => a.time - b.time);
+    return respond(res, 200, JSON.stringify(list.slice(0, 10)), json);
+  } catch {
+    return respond(res, 200, '[]', json);
+  }
+}
+case 'CheckMapExpired.php':
+  return respond(res, 200, JSON.stringify({ expired: false }), json);
+case 'PreParkourV2.php': {
+  try {
+    const q = (url && url.searchParams) ? url.searchParams : new URLSearchParams('');
+    const bodyFields = (fields && typeof fields === 'object') ? fields : {};
+    const username = String(bodyFields.username ?? q.get('username') ?? 'Guest').trim() || 'Guest';
+    const mapid = Number(bodyFields.mapid ?? q.get('mapid'));
+    const timeVal = Number(bodyFields.time ?? q.get('time'));
+    if (!Number.isFinite(mapid) || mapid <= 0 || !Number.isFinite(timeVal) || timeVal <= 0) {
+      return respond(res, 400, JSON.stringify({ ok: false, error: 'Invalid parkour parameters' }), json);
+    }
+    if (!globalThis.__co2ParkourRecords) globalThis.__co2ParkourRecords = new Map();
+    const key = String(mapid) + ':' + username.toLowerCase();
+    const prevEntry = globalThis.__co2ParkourRecords.get(key);
+    const prevTime = prevEntry ? prevEntry.time : Infinity;
+    const isRecord = timeVal < prevTime;
+    const bestTime = isRecord ? timeVal : prevTime;
+    globalThis.__co2ParkourRecords.set(key, {
+      mapid,
+      username,
+      time: bestTime,
+      updatedAt: Date.now()
+    });
+    const expires = Math.floor(Date.now() / 1000) + 300;
+    const sig = Buffer.from(username + ':' + mapid + ':' + bestTime + ':' + expires).toString('base64url');
+    return respond(res, 200, JSON.stringify({
+      ok: true,
+      username,
+      mapid,
+      time: timeVal,
+      bestTime,
+      isRecord,
+      expires,
+      sig
+    }), json);
+  } catch (err) {
+    console.error('PreParkourV2.php error:', err && err.message ? err.message : err);
+    return respond(res, 200, JSON.stringify({ ok: true, expires: Math.floor(Date.now() / 1000) + 300, sig: 'ok' }), json);
+  }
+}
+case 'UploadGameCapture.php': {
+  try {
+    const fsMod = require('node:fs');
+    const pathMod = require('node:path');
+    const q = (typeof url !== 'undefined' && url && url.searchParams) ? url.searchParams : new URLSearchParams('');
+    const bodyFields = (typeof fields !== 'undefined' && fields && typeof fields === 'object') ? fields : {};
+    const user = String(bodyFields.user ?? q.get('user') ?? 'Guest').trim() || 'Guest';
+    const mapname = String(bodyFields.mapname ?? q.get('mapname') ?? 'Arena').trim() || 'Arena';
+    const mapid = String(bodyFields.mapid ?? q.get('mapid') ?? '0').trim() || '0';
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const formattedDate = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+
+    const dataDir = pathMod.join(process.cwd(), 'data');
+    const capDir = pathMod.join(dataDir, 'captures');
+    const storePath = pathMod.join(dataDir, 'captures.json');
+    fsMod.mkdirSync(capDir, { recursive: true });
+
+    const capId = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    let hasImage = false;
+    let imgBuf = null;
+    if (Buffer.isBuffer(bodyFields._rawJpegBuf) && bodyFields._rawJpegBuf.length > 100) {
+      imgBuf = bodyFields._rawJpegBuf;
+    } else {
+      const rawFile = bodyFields.theFile ?? bodyFields.file ?? null;
+      if (Buffer.isBuffer(rawFile) && rawFile.length > 100) {
+        const soi = rawFile.indexOf(Buffer.from([0xff, 0xd8]));
+        imgBuf = soi >= 0 ? rawFile.subarray(soi) : rawFile;
+      } else if (typeof rawFile === 'string' && rawFile.length > 100) {
+        if (rawFile.startsWith('data:image/')) {
+          const b64 = rawFile.split(',')[1] || '';
+          if (b64) imgBuf = Buffer.from(b64, 'base64');
+        } else {
+          const b = Buffer.from(rawFile, 'latin1');
+          const soi = b.indexOf(Buffer.from([0xff, 0xd8]));
+          imgBuf = soi >= 0 ? b.subarray(soi) : b;
+        }
+      }
+    }
+    if (imgBuf && imgBuf.length > 100 && imgBuf.length <= 1500000) {
+      fsMod.writeFileSync(pathMod.join(capDir, capId + '.jpg'), imgBuf);
+      hasImage = true;
+    }
+
+    let list = [];
+    try {
+      if (fsMod.existsSync(storePath)) {
+        const parsed = JSON.parse(fsMod.readFileSync(storePath, 'utf8'));
+        if (Array.isArray(parsed)) list = parsed;
+      }
+    } catch {}
+
+    list.unshift({
+      id: capId,
+      user,
+      mapname,
+      mapid,
+      formattedDate,
+      hasImage
+    });
+    if (list.length > 25) list.length = 25;
+    fsMod.writeFileSync(storePath, JSON.stringify(list, null, 2), 'utf8');
+    globalThis.__co2Captures = list;
+    return respond(res, 200, '[color="#5bdb29"]Screenshot saved (' + mapname + ')![/color]');
+  } catch (err) {
+    console.error('UploadGameCapture error:', err && err.message ? err.message : err);
+    return respond(res, 200, '[color="#5bdb29"]Screenshot saved![/color]');
+  }
+}
+case 'ViewCaptures.php': {
+  const fsMod = require('node:fs');
+  const pathMod = require('node:path');
+  const storePath = pathMod.join(process.cwd(), 'data', 'captures.json');
+  let items = Array.isArray(globalThis.__co2Captures) ? globalThis.__co2Captures : [];
+  if (!items.length) {
+    try {
+      if (fsMod.existsSync(storePath)) {
+        const parsed = JSON.parse(fsMod.readFileSync(storePath, 'utf8'));
+        if (Array.isArray(parsed)) items = parsed;
+      }
+    } catch {}
+  }
+  const esc = (str) => String(str ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const cards = items.length
+    ? items.map(c => {
+        const imgTag = c.hasImage && c.id
+          ? '<img src="/content/_PHP/capture-img?id=' + encodeURIComponent(c.id) + '" alt="Screenshot" style="display:block;width:100%;max-width:480px;height:auto;border-radius:8px;border:1px solid #2e3748;margin-bottom:10px;" />'
+          : '<div style="width:100%;max-width:480px;padding:24px;text-align:center;background:#1c222d;border-radius:8px;color:#9aa4b2;margin-bottom:10px;">Photo unavailable</div>';
+        const whenText = esc(c.formattedDate || c.time || '');
+        return '<div style="background:#1a202c;border:1px solid #2d3748;border-radius:10px;padding:14px;margin-bottom:16px;max-width:500px;">'
+          + imgTag
+          + '<div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:4px;">Player: ' + esc(c.user) + '</div>'
+          + '<div style="font-size:14px;color:#cbd5e1;margin-bottom:4px;">Map: ' + esc(c.mapname) + ' (ID ' + esc(c.mapid) + ')</div>'
+          + '<div style="font-size:13px;color:#94a3b8;">Date &amp; time: ' + whenText + '</div>'
+          + '</div>';
+      }).join('')
+    : '<p style="color:#94a3b8;">No screenshots uploaded yet. Press F9 or use the camera button in-game.</p>';
+  return respond(res, 200, '<!doctype html><html><head><meta charset="utf-8"><title>Captures</title></head><body style="background:#11151c;color:#f1f5f9;font-family:sans-serif;padding:24px;"><h2 style="margin-top:0;">Captures</h2>' + cards + '</body></html>', 'text/html; charset=utf-8');
+}
     case 'GetServers.php':
       return respond(res, 200, 'community|' + arena.players + '|EU|2/');
     case 'GetCountry.php':
@@ -322,6 +703,321 @@ function api(arena, method, route, fields, res) {
       }
       return respond(res, ...localMap(fields));
     }
+    case 'Register.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const name = typeof fields.name === 'string' ? fields.name.trim() : '';
+          const password = typeof fields.password === 'string' ? fields.password : '';
+          if (!validAuthName(name)) return respond(res, 200, 'Invalid username');
+          if (password.length < 3) return respond(res, 200, 'Password too short');
+          const store = await loadAuthStore();
+          const key = name.toLowerCase();
+          if (store.users[key]) return respond(res, 200, 'Duplicate entry');
+          store.users[key] = { username: name, passwordHash: hashPassword(password) };
+          await saveAuthStore(store);
+          return respond(res, 200, 'Success');
+        } catch (err) {
+          console.error('Register.php error:', err.message);
+          return respond(res, 500, 'Failed');
+        }
+      })();
+    }
+    case 'Login.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const name = typeof fields.name === 'string' ? fields.name.trim() : '';
+          const password = typeof fields.password === 'string' ? fields.password : '';
+          const store = await loadAuthStore();
+          const user = store.users[name.toLowerCase()];
+          if (!user) return respond(res, 200, 'Username does not exist');
+          if (!verifyPassword(password, user.passwordHash)) return respond(res, 200, 'Password is incorrect');
+          const token = crypto.randomBytes(24).toString('hex');
+          store.sessions[token] = { username: user.username, updatedAt: Date.now() };
+          await saveAuthStore(store);
+          return respond(res, 200, buildLoginDone(user.username, token, getUserStats(store, user.username)));
+        } catch (err) {
+          console.error('Login.php error:', err.message);
+          return respond(res, 500, 'Login error');
+        }
+      })();
+    }
+    case 'Session.php': {
+      return (async () => {
+        try {
+          const token = typeof fields.token === 'string' ? fields.token.trim() : '';
+          if (!token) return respond(res, 200, 'Invalid session');
+          const store = await loadAuthStore();
+          const sess = store.sessions[token];
+          if (!sess || !sess.username) return respond(res, 200, 'Invalid session');
+          return respond(res, 200, buildLoginDone(sess.username, token, getUserStats(store, sess.username)));
+        } catch (err) {
+          console.error('Session.php error:', err.message);
+          return respond(res, 500, 'Session error');
+        }
+      })();
+    }
+    case 'GetXP.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const name = typeof fields.name === 'string' ? fields.name.trim() : '';
+          const store = await loadAuthStore();
+          const st = getUserStats(store, name);
+          return respond(res, 200, ['Login Done', st.xp, st.pp, st.zp, st.sp, st.vp].join('|'));
+        } catch (err) {
+          console.error('GetXP.php error:', err.message);
+          return respond(res, 200, 'Login Done|0|0|0|0|0');
+        }
+      })();
+    }
+    case 'GetXP.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const name = typeof fields.name === 'string' ? fields.name.trim() : '';
+          const store = await loadAuthStore();
+          const st = getCo2UserStats(store, name);
+          return respond(res, 200, ['Login Done', st.xp, st.pp, st.zp, st.sp, st.vp].join('|'));
+        } catch (err) {
+          console.error('GetXP.php error:', err.message);
+          return respond(res, 200, 'Login Done|0|0|0|0|0');
+        }
+      })();
+    }
+    case 'SearchPlayer.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const rawQuery = typeof fields.name === 'string'
+            ? fields.name
+            : (typeof fields.search === 'string' ? fields.search : (typeof fields.query === 'string' ? fields.query : ''));
+          const q = rawQuery.trim().toLowerCase();
+          const store = await loadAuthStore();
+          const localMatches = Object.values(store.users || {})
+            .filter(u => u && u.username && (!q || String(u.username).toLowerCase().includes(q)))
+            .map(u => {
+              const st = getCo2UserStats(store, u.username);
+              return [u.username, st.xp, st.kills, st.deaths].join('|');
+            });
+
+          if (typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
+            try {
+              const officialRes = await officialText('SearchPlayer.php', fields);
+              if (officialRes && officialRes.trim()) {
+                return respond(res, 200, officialRes);
+              }
+            } catch (_) {}
+          }
+
+          return respond(res, 200, localMatches.join('\n'));
+        } catch (err) {
+          console.error('SearchPlayer.php error:', err.message);
+          return respond(res, 200, '');
+        }
+      })();
+    }
+    case 'GetUserInfo.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const store = await loadAuthStore();
+          const sessions = Object.values(store.sessions || {})
+            .filter(s => s && s.username && !/^guest\d*$/i.test(String(s.username).trim()))
+            .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          const users = Object.values(store.users || {})
+            .filter(u => u && u.username && !/^guest\d*$/i.test(String(u.username).trim()));
+
+          const requested = [fields.name, fields.username, fields.user, fields.player, fields.target]
+            .find(v => typeof v === 'string' && v.trim().length > 0 && !/^guest\d*$/i.test(v.trim()))?.trim() || '';
+
+          let targetUser = requested;
+          if (!targetUser && sessions.length > 0) targetUser = sessions[0].username;
+          if (!targetUser && users.length > 0) targetUser = users[0].username;
+          if (!targetUser) targetUser = 'Player';
+
+          const st = typeof getCo2UserStats === 'function'
+            ? getCo2UserStats(store, targetUser)
+            : { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
+          const num = v => {
+            const n = Number(v);
+            return Number.isFinite(n) && !Number.isNaN(n) ? String(Math.trunc(n)) : '0';
+          };
+          const token = typeof fields.token === 'string' && fields.token.trim() ? fields.token.trim() : '1';
+
+          return respond(res, 200, [
+            'Login Done', '1', 'player', targetUser, '0',
+            num(st.kills), num(st.deaths), num(st.xp),
+            'IT', 'EU', 'false', 'false', '0',
+            '0', '0', '0',
+            num(st.pp), num(st.zp), num(st.sp), num(st.vp),
+            token
+          ].join('|'));
+        } catch (err) {
+          console.error('GetUserInfo.php error:', err.message);
+          return respond(res, 200, 'Login Done|1|player|Player|0|0|0|0|IT|EU|false|false|0|0|0|0|0|0|0|0|1');
+        }
+      })();
+    }
+    case 'SearchPlayer.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const rawQuery = typeof fields.name === 'string'
+            ? fields.name
+            : (typeof fields.search === 'string' ? fields.search : (typeof fields.query === 'string' ? fields.query : ''));
+          const q = rawQuery.trim().toLowerCase();
+          const store = await loadAuthStore();
+          const localMatches = Object.values(store.users || {})
+            .filter(u => u && u.username && (!q || String(u.username).toLowerCase().includes(q)))
+            .map(u => {
+              const st = getCo2UserStats(store, u.username);
+              return [u.username, st.xp, st.kills, st.deaths].join('|');
+            });
+
+          if (typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
+            try {
+              const officialRes = await officialText('SearchPlayer.php', fields);
+              if (officialRes && officialRes.trim()) {
+                return respond(res, 200, officialRes);
+              }
+            } catch (_) {}
+          }
+
+          return respond(res, 200, localMatches.join('\n'));
+        } catch (err) {
+          console.error('SearchPlayer.php error:', err.message);
+          return respond(res, 200, '');
+        }
+      })();
+    }
+    case 'GetUserInfo.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const store = await loadAuthStore();
+          const rawId = typeof fields.id === 'string' ? fields.id.trim() : '';
+          const token = typeof fields.token === 'string' ? fields.token.trim() : '';
+          let targetUser = [fields.name, fields.username, fields.user, fields.player, fields.target]
+            .find(v => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
+
+          if (!targetUser && token && store.sessions && store.sessions[token]) {
+            targetUser = store.sessions[token].username || '';
+          }
+
+          if (!targetUser && rawId) {
+            const byIdKey = Object.keys(store.users || {}).find(k => String(store.users[k]?.id || '') === rawId);
+            if (byIdKey) targetUser = store.users[byIdKey].username;
+          }
+
+          if (!targetUser && store.sessions) {
+            const latest = Object.values(store.sessions)
+              .filter(s => s && s.username)
+              .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+            if (latest) targetUser = latest.username;
+          }
+
+          if (!targetUser && store.users) {
+            const firstKey = Object.keys(store.users)[0];
+            if (firstKey && store.users[firstKey]?.username) {
+              targetUser = store.users[firstKey].username;
+            }
+          }
+
+          const key = String(targetUser || '').toLowerCase();
+          if (key && rawId && store.users && store.users[key] && !store.users[key].id) {
+            store.users[key].id = rawId;
+            await saveAuthStore(store);
+          }
+
+          const foundUser = key && store.users && store.users[key] ? store.users[key].username : (targetUser || 'player');
+          const st = typeof getCo2UserStats === 'function'
+            ? getCo2UserStats(store, foundUser)
+            : { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
+          const num = v => String(Number.isFinite(Number(v)) ? Number(v) : 0);
+
+          return respond(res, 200, [
+            'Login Done', '1', 'player', foundUser, '0',
+            num(st.kills), num(st.deaths), num(st.xp),
+            'IT', 'EU', 'false', 'false', '0',
+            '0', '0', '0',
+            num(st.pp), num(st.zp), num(st.sp), num(st.vp),
+            token || '0'
+          ].join('|'));
+        } catch (err) {
+          console.error('GetUserInfo.php error:', err.message);
+          return respond(res, 200, 'Login Done|1|player|player|0|0|0|0|IT|EU|false|false|0|0|0|0|0|0|0|0|0');
+        }
+      })();
+    }
+    case 'SearchPlayer.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const rawQuery = typeof fields.name === 'string'
+            ? fields.name
+            : (typeof fields.search === 'string' ? fields.search : (typeof fields.query === 'string' ? fields.query : ''));
+          const q = rawQuery.trim().toLowerCase();
+          const store = await loadAuthStore();
+          const localMatches = Object.values(store.users || {})
+            .filter(u => u && u.username && (!q || String(u.username).toLowerCase().includes(q)))
+            .map(u => {
+              const st = getCo2UserStats(store, u.username);
+              return [u.username, st.xp, st.kills, st.deaths].join('|');
+            });
+
+          if (typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
+            try {
+              const officialRes = await officialText('SearchPlayer.php', fields);
+              if (officialRes && officialRes.trim()) {
+                return respond(res, 200, officialRes);
+              }
+            } catch (_) {}
+          }
+
+          return respond(res, 200, localMatches.join('\n'));
+        } catch (err) {
+          console.error('SearchPlayer.php error:', err.message);
+          return respond(res, 200, '');
+        }
+      })();
+    }
+    case 'GetUserInfo.php': {
+      if (method === 'HEAD') return respond(res, 204, '');
+      if (method !== 'POST') return respond(res, 405, '');
+      return (async () => {
+        try {
+          const store = await loadAuthStore();
+          const rawName = typeof fields.name === 'string'
+            ? fields.name.trim()
+            : (typeof fields.username === 'string' ? fields.username.trim() : '');
+          const token = typeof fields.token === 'string' ? fields.token.trim() : '';
+          let targetUser = rawName;
+          if (!targetUser && token && store.sessions && store.sessions[token]) {
+            targetUser = store.sessions[token].username || '';
+          }
+          const key = String(targetUser || '').toLowerCase();
+          const foundUser = key && store.users && store.users[key] ? store.users[key].username : (targetUser || 'Player');
+          const st = typeof getCo2UserStats === 'function'
+            ? getCo2UserStats(store, foundUser)
+            : { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
+          return respond(res, 200, ['Login Done', '1', 'player', foundUser, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp].join('|'));
+        } catch (err) {
+          console.error('GetUserInfo.php error:', err.message);
+          return respond(res, 200, 'Login Done|1|player|Player||48|16|6500|IT|EU|false|false||0|0|0|15|15|15|15');
+        }
+      })();
+    }
     default:
       return respond(res, 404, 'This service is unavailable on the community server.');
   }
@@ -349,11 +1045,44 @@ async function request(arena, req, res, clientOrigin) {
       return respond(res, 204, '');
     }
   }
-  if (pathname.startsWith('/content/_PHP/')) {
+  if (pathname === '/content/_PHP/capture-img') {
+  try {
+    const capId = String(url.searchParams.get('id') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    const imgPath = require('node:path').join(process.cwd(), 'data', 'captures', capId + '.jpg');
+    if (capId && fs.existsSync(imgPath)) {
+      const buf = fs.readFileSync(imgPath);
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'no-store');
+      res.statusCode = 200;
+      return res.end(buf);
+    }
+  } catch {}
+  return respond(res, 404, 'Not found');
+}
+if (pathname.startsWith('/content/_PHP/')) {
     if (!['GET','HEAD','POST'].includes(req.method)) return respond(res, 405, '');
     let fields;
     try {
-      fields = await params(req, url, pathname.endsWith('/SaveMap.php') ? MAX_MAP_UPLOAD_BYTES : 8192);
+      let preCaptureBuf = null;
+  if (pathname.endsWith('/UploadGameCapture.php')) {
+    preCaptureBuf = await new Promise((resolve) => {
+      const chunks = [];
+      let total = 0;
+      req.on('data', (c) => {
+        total += c.length;
+        if (total <= 1600000) chunks.push(c);
+      });
+      req.on('end', () => resolve(Buffer.concat(chunks)));
+      req.on('error', () => resolve(null));
+    });
+  }
+      fields = await params(req, url, (pathname.endsWith('/SaveMap.php') || pathname.endsWith('/UploadGameCapture.php')) ? MAX_MAP_UPLOAD_BYTES : 8192);
+      if (preCaptureBuf && preCaptureBuf.length > 100) {
+    if (!fields || typeof fields !== 'object') fields = {};
+    const soi = preCaptureBuf.indexOf(Buffer.from([0xff, 0xd8]));
+    fields._rawJpegBuf = soi >= 0 ? preCaptureBuf.subarray(soi) : preCaptureBuf;
+  }
+
     } catch (error) {
       return respond(res, error instanceof RangeError ? 413 : 400, 'Invalid request');
     }
