@@ -48661,6 +48661,26 @@ window.COMMUNITY_ORIGIN = "";
   const initializeMainMenu = MainMenu.prototype.initialize;
   MainMenu.prototype.initialize = function (...args) {
     const result = initializeMainMenu.apply(this, args);
+    window._communityActiveMainMenu = this;
+    const runJoin = (roomIdVal) => {
+      const numId = Number(roomIdVal);
+      if (!numId) return;
+      if (this.communityP2PJoinTimer) { clearTimeout(this.communityP2PJoinTimer); this.communityP2PJoinTimer = null; }
+      let tries = 0;
+      const tick = () => {
+        if (this.InGameResourcesDownloaded !== true || !this.SmartFoxServer) {
+          tries++;
+          if (tries >= 800) return;
+          this.communityP2PJoinTimer = setTimeout(tick, 50);
+          return;
+        }
+        this.communityP2PJoinTimer = null;
+        try { this.OpenStatus("JOINING ROOM..."); } catch (_){}
+        if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { window._communityConnection.send({t:'hello', name:''}); } window._communityConnection.send({t:'join', id:numId}); } else if (typeof window.PeerSocket === 'function') { const ps = new window.PeerSocket(); ps._fb?.(); ps.send(JSON.stringify({t:'hello', name:''})); ps.send(JSON.stringify({t:'join', id:numId})); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
+      };
+      this.communityP2PJoinTimer = setTimeout(tick, 0);
+    };
+    this._p2pJoinRoom = runJoin;
     const roomId = window.communityP2PRoomId;
     if (!roomId) return result;
     window.communityP2PRoomId = '';
