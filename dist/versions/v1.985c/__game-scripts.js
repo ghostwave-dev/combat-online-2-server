@@ -48653,10 +48653,7 @@ window.COMMUNITY_ORIGIN = "";
   const backToMenu = SmartFoxServer.prototype.BackToMenu;
   SmartFoxServer.prototype.BackToMenu = function (...args) {
     const result = backToMenu.apply(this, args);
-    if (new URLSearchParams(location.search).get('role') === 'guest' &&
-        typeof window.returnToP2PHostMenu === 'function') {
-      window.returnToP2PHostMenu();
-    }
+    /* returnToP2PHostMenu disabled in BackToMenu to avoid forced host reload */
     return result;
   };
   const initializeMainMenu = MainMenu.prototype.initialize;

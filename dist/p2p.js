@@ -341,37 +341,7 @@
   links.clear()
   worker?.terminate()
  }
- window.PeerSocket=class{
-  constructor(){
-   current?.close()
-   current=this
-   this.readyState=0
-   queueMicrotask(()=>{if(ended)this.close();else if(ready)this.open()})
-  }
-  open(){
-   if(this.readyState!==0)return
-   this.readyState=1
-   transmit('open')
-   this.onopen?.()
-  }
-  send(data){if(this.readyState===1)transmit(data)}
-  close(){
-   if(this.readyState===3)return
-   if(this.readyState===1)transmit('close')
-   this.readyState=3
-   if(current===this)current=null
-   queueMicrotask(()=>this.onclose?.())
-  }
- }
- function drop(id){
-  const link=links.get(id)
-  if(!link)return
-  links.delete(id)
-  clearChannel(link)
-  link.pc.close()
-  if(host)worker.postMessage({id,raw:'close'})
-  else stop()
- }
+ window.PeerSocket=class{constructor(){current?.close(true);current=this;this.readyState=0;this._x=0;this._ws=null;queueMicrotask(()=>ended?this.close(false):ready&&this.open())}_fb(){if(!guest||this._x||this._ws)return;const u=new URL('/play',window.COMMUNITY_ORIGIN||location.origin);u.protocol=u.protocol==='https:'?'wss:':'ws:';const w=new WebSocket(u);this._ws=w;this.readyState=1;w.onmessage=e=>!this._x&&this.onmessage?.({data:e.data});w.onclose=()=>{if(this._ws===w)this._ws=null;if(!this._x){this.readyState=3;current===this&&(current=null);this.onclose?.()}}}open(){if(this.readyState)return;this.readyState=1;transmit('open');this.onopen?.()}send(d){if(this._ws?.readyState===1)this._ws.send(d);else if(this.readyState===1)transmit(d)}close(x=true){if(x)this._x=1;if(guest&&!this._x&&this.readyState!==3){this._fb();return}if(this.readyState===3)return;if(this.readyState===1)transmit('close');this._ws?.close();this._ws=null;this.readyState=3;current===this&&(current=null);queueMicrotask(()=>this.onclose?.())}}
  function attach(id,link,channel){
   link.channel=channel
   channel.onopen=()=>{if(!host){signal.close();activate()}}
