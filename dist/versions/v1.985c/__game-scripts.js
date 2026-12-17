@@ -20832,10 +20832,11 @@ SmartFoxServer.prototype.__co2OwnConnPing = function () {
   this.__co2OwnConnPingStarted = true;
   const self = this;
   const samples = [];
+  const pingUrl = window.location.origin + '/content/_PHP/GetXP.php';
   setInterval(async () => {
     try {
       const t0 = performance.now();
-      await fetch(window.location.origin + '/healthz', { cache: 'no-store' }).catch(() => fetch('/content/_PHP/GetXP.php', { method: 'HEAD', cache: 'no-store' }));
+      await fetch(pingUrl, { method: 'HEAD', cache: 'no-store', referrerPolicy: 'no-referrer' });
       let rawMs = Math.round(performance.now() - t0);
       if (!Number.isFinite(rawMs) || rawMs < 1) rawMs = 12;
       if (rawMs > 999) rawMs = 999;
@@ -20875,6 +20876,7 @@ SmartFoxServer.prototype.__co2OwnConnPing = function () {
     } catch (_) {}
   }, 2000);
 };
+
 SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argument1930) {
   if (!_argument1930 || !_argument1929) return;
   this.__co2OwnConnPing && this.__co2OwnConnPing();
