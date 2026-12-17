@@ -25638,10 +25638,10 @@ RemotePlayer.prototype.update = function (_argument2356) {
   "CrawlForward" !== this.currentAnimation && "ProneIdle" !== this.currentAnimation || (this.CamAngleY_Lerp = 0);
   var _value2912 = new pc.Quat();
   _value2912.setFromEulerAngles(this.CamAngleY_Lerp, 0, 0);
-  this.ModelSpineBone.setLocalRotation(_value2912);
+  if (this.ModelSpineBone && typeof this.ModelSpineBone.setLocalRotation === "function") { this.ModelSpineBone.setLocalRotation(_value2912); }
   var _value2913 = new pc.Quat();
   _value2913.setFromEulerAngles(this.CamAngleY_Lerp, 0, 0);
-  this.ModelNeckBone.setLocalRotation(_value2913);
+  if (this.ModelNeckBone && typeof this.ModelNeckBone.setLocalRotation === "function") { this.ModelNeckBone.setLocalRotation(_value2913); }
   this.CheckPacketsTimer += _argument2356;
   this.CheckPacketsTimer >= 0.5 && (this.CheckPackets(), this.CheckPacketsTimer = 0);
   "Dance" === this.currentAnimation ? (this.slot = this.entity.sound.slot("Dance"), this.slot && this.slot.asset && (this.isDancePlaying || (this.slot.volume = 0, this.slot.play(), this.isDancePlaying = true), this.danceVolume < 0.5 && (this.danceVolume += this.fadeInSpeed * _argument2356, this.danceVolume > 0.5 && (this.danceVolume = 0.5), this.slot.volume = this.danceVolume)), 2.5 !== this.entity.sound.refDistance && (this.entity.sound.refDistance = 2.5), 9 !== this.entity.sound.maxDistance && (this.entity.sound.maxDistance = 9)) : (this.isDancePlaying || this.danceVolume > 0) && (this.slot = this.entity.sound.slot("Dance"), this.danceVolume > 0 && (this.danceVolume -= this.fadeOutSpeed * _argument2356, this.danceVolume < 0 && (this.danceVolume = 0), this.slot.volume = this.danceVolume), this.isDancePlaying && this.danceVolume <= 0 && (this.slot.stop(), this.isDancePlaying = false, 3 !== this.entity.sound.refDistance && (this.entity.sound.refDistance = 3), 12 !== this.entity.sound.maxDistance && (this.entity.sound.maxDistance = 12)));
