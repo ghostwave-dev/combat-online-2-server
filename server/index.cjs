@@ -522,7 +522,7 @@ case 'CheckMapExpired.php':
   return respond(res, 200, JSON.stringify({ expired: false }), json);
 case 'PreParkourV2.php': {
   try {
-    const q = (url && url.searchParams) ? url.searchParams : new URLSearchParams('');
+    const q = (typeof url !== 'undefined' && url && url.searchParams) ? url.searchParams : new URLSearchParams('');
     const bodyFields = (fields && typeof fields === 'object') ? fields : {};
     const username = String(bodyFields.username ?? q.get('username') ?? 'Guest').trim() || 'Guest';
     const mapid = Number(bodyFields.mapid ?? q.get('mapid'));
