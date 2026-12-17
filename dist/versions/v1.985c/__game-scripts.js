@@ -48415,6 +48415,7 @@ window.COMMUNITY_ORIGIN = "";
         if (this.closed) return;
         this.isConnected = true;
         this.emit(E.CONNECTION, {success: true});
+        if (Array.isArray(this._queuedJoinPackets) && this._queuedJoinPackets.length) { const q = this._queuedJoinPackets.splice(0); for (const pkt of q) this.send(pkt); }
       };
       socket.onmessage = event => {
         if (!this.closed) this.receive(JSON.parse(event.data));
@@ -48451,7 +48452,7 @@ window.COMMUNITY_ORIGIN = "";
         const [x,z] = packet.data.impactDirection;
         if (target) target.localHit = {x, z, offset:packet.data.impactOffset, at:performance.now()};
       }
-      if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(packet));
+      if (this.socket?.readyState === WebSocket.OPEN) { this.socket.send(JSON.stringify(packet)); } else if (packet.t === 'join' || packet.t === 'quick') { this._queuedJoinPackets = this._queuedJoinPackets || []; this._queuedJoinPackets.push(packet); }
     }
     receive(packet) {
       const room = this.lastJoinedRoom;
