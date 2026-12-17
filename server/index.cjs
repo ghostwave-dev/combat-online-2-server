@@ -570,7 +570,7 @@ case 'UploadGameCapture.php': {
     const mapid = String(bodyFields.mapid ?? q.get('mapid') ?? '0').trim() || '0';
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
-    const formattedDate = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+    const formattedDate = now.getUTCFullYear() + '-' + pad(now.getUTCMonth() + 1) + '-' + pad(now.getUTCDate()) + ' ' + pad(now.getUTCHours()) + ':' + pad(now.getUTCMinutes()) + ':' + pad(now.getUTCSeconds()) + ' UTC';
 
     const dataDir = pathMod.join(process.cwd(), 'data');
     const capDir = pathMod.join(dataDir, 'captures');
