@@ -48678,7 +48678,7 @@ window.COMMUNITY_ORIGIN = "";
       }
       this.communityP2PJoinTimer = null;
       const id = Number(roomId);
-      this.SmartFoxServer.TryJoinRoom({_id:id, id, ip:'community', isPasswordProtected:false});
+      const _tryJoin=(id)=>{this.SmartFoxServer.TryJoinRoom({_id:id, id, ip:'community', isPasswordProtected:false});};window.MainMenu.prototype._p2pTryJoin=(id)=>{try{_tryJoin(id)}catch(_){}};_tryJoin(id);
     };
     this.communityP2PJoinTimer = setTimeout(joinRoom, 0);
     return result;
