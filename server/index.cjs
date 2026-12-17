@@ -885,13 +885,11 @@ case 'ViewCaptures.php': {
           const users = Object.values(store.users || {})
             .filter(u => u && u.username && !/^guest\d*$/i.test(String(u.username).trim()));
 
-          const requested = [fields.name, fields.username, fields.user, fields.player, fields.target]
-            .find(v => typeof v === 'string' && v.trim().length > 0 && !/^guest\d*$/i.test(v.trim()))?.trim() || '';
+          const requested = [fields.name, fields.username, fields.user, fields.player, fields.target, fields.id].find(v => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
 
           let targetUser = requested;
-          if (!targetUser && sessions.length > 0) targetUser = sessions[0].username;
-          if (!targetUser && users.length > 0) targetUser = users[0].username;
-          if (!targetUser) targetUser = 'Player';
+          if (!targetUser && token && store.sessions && store.sessions[token] && store.sessions[token].username) targetUser = store.sessions[token].username;
+          if (!targetUser) targetUser = 'Guest';
 
           const st = typeof getCo2UserStats === 'function'
             ? getCo2UserStats(store, targetUser)
@@ -969,19 +967,7 @@ case 'ViewCaptures.php': {
             if (byIdKey) targetUser = store.users[byIdKey].username;
           }
 
-          if (!targetUser && store.sessions) {
-            const latest = Object.values(store.sessions)
-              .filter(s => s && s.username)
-              .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
-            if (latest) targetUser = latest.username;
-          }
-
-          if (!targetUser && store.users) {
-            const firstKey = Object.keys(store.users)[0];
-            if (firstKey && store.users[firstKey]?.username) {
-              targetUser = store.users[firstKey].username;
-            }
-          }
+          if (!targetUser) targetUser = 'Guest';
 
           const key = String(targetUser || '').toLowerCase();
           if (key && rawId && store.users && store.users[key] && !store.users[key].id) {
