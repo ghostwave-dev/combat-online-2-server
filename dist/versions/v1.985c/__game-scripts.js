@@ -48682,7 +48682,7 @@ window.COMMUNITY_ORIGIN = "";
       this.communityP2PJoinTimer = setTimeout(tick, 0);
     };
     this._p2pJoinRoom = runJoin;
-    const roomId = window.communityP2PRoomId;
+    const roomId = window.communityP2PRoomId || (typeof getURLParam === "function" && (getURLParam("room") || getURLParam("id"))) || "";
     if (!roomId) return result;
     window.communityP2PRoomId = '';
     let attempts = 0;
