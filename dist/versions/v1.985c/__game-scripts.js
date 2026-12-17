@@ -48679,14 +48679,26 @@ window.COMMUNITY_ORIGIN = "";
       this.communityP2PJoinTimer = null;
       const id = Number(roomId);
       window._communityActiveMainMenu = this;
-      const doJoin = (roomIdVal) => {
+      const runJoin = (roomIdVal) => {
         const numId = Number(roomIdVal);
         if (!numId) return;
-        if (this.OpenStatus) try { this.OpenStatus("JOINING ROOM..."); } catch (_){}
-        this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false});
+        if (this.communityP2PJoinTimer) { clearTimeout(this.communityP2PJoinTimer); this.communityP2PJoinTimer = null; }
+        let tries = 0;
+        const tick = () => {
+          if (this.InGameResourcesDownloaded !== true || !this.SmartFoxServer) {
+            tries++;
+            if (tries >= 800) return;
+            this.communityP2PJoinTimer = setTimeout(tick, 50);
+            return;
+          }
+          this.communityP2PJoinTimer = null;
+          try { this.OpenStatus("JOINING ROOM..."); } catch (_){}
+          this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false});
+        };
+        this.communityP2PJoinTimer = setTimeout(tick, 0);
       };
-      this._p2pJoinRoom = doJoin;
-      doJoin(id);
+      this._p2pJoinRoom = runJoin;
+      runJoin(id);
     };
     this.communityP2PJoinTimer = setTimeout(joinRoom, 0);
     return result;
