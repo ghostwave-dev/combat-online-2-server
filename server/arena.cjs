@@ -15,7 +15,7 @@ const distance = (a,b) => Math.hypot(...a.Position.map((v,i) => v - b.Position[i
 const stats = () => ({Kills: 0, Deaths: 0, Health: 200, Shooting: false});
 const sounds = new Set(['SingleShot', 'Reload', 'LocalBloodImpact', 'LocalStabBloodImpact',
   'LocalBatBloodImpact', 'WaterSplashLow', 'WaterSplashMedium', 'TeleportSound', 'BouncePlayerSound', 'Lava']);
-const respawnMs = 50;
+const respawnMs = 5000;
 
 function visualEffect(data) {
   const {cmd} = data;
@@ -247,7 +247,7 @@ class Room {
     if (Math.hypot(position[0] - previous[0], position[2] - previous[2], verticalDelta) < 0.2) return;
     if (!peer.flight) peer.flight = {startedAt:now, startY:previous[1], peakY:position[1]};
     peer.flight.peakY = Math.max(peer.flight.peakY, position[1]);
-    if (false) {
+    if (now - peer.flight.startedAt >= 4000 && peer.flight.peakY - peer.flight.startY >= 8) {
       this.reportViolation(peer, 'flying', now);
       peer.flight = null;
     }
@@ -292,7 +292,8 @@ class Room {
         const elapsed = Math.max(0, now - peer.lastPositionAt);
         const delta = vars.Position && Math.hypot(...data.Position.map((v,i) => v - vars.Position[i]));
         const speedLimit = 3 + 0.045 * elapsed;
-        if (!peer.lastPositionAt || !delta || delta <= speedLimit * 20 || true) {
+        if (delta > speedLimit) this.reportViolation(peer, 'speed', now);
+        else if (!peer.lastPositionAt || !delta || delta <= speedLimit) {
           patch.Position = data.Position;
           if (vars.Position) this.trackFlight(peer, vars.Position, data.Position, now);
           peer.lastPositionAt = now;
@@ -548,7 +549,7 @@ class Arena {
       const id = this.nextId++;
       let name = typeof packet.name === 'string' ? packet.name.trim() : '';
       if (!/^[\p{L}\d_-]{2,16}$/u.test(name) || name in Object.prototype || /^(guest|admin|moderator|nadgames|server|system)/i.test(name)
-          || [...this.peers].some(other => other.user?.name.toLowerCase() === name.toLowerCase())) name = 'Player' + id;
+          || [...this.peers].some(other => other.user?.name.toLowerCase() === name.toLowerCase())) name = 'Guest' + id;
       peer.user = {id, name, vars: {}};
       return peer.send({t: 'welcome', user: peer.user, rooms: this.list()});
     }

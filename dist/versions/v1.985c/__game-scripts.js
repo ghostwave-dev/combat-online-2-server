@@ -5416,8 +5416,7 @@ MainMenu.prototype.CreateEvent = function (_argument444, _argument445, _argument
   this.RoomInfoWindowCreateEventStatus.enabled = false;
   _flag12 && (this.RoomInfoWindowCreateEventBtn.enabled = true, this.SetInteractable(this.RoomInfoWindowCreateEventBtn.element, false));
   let _value565 = function (_argument447) {
-    if (typeof _CurrentId === 'undefined' || _CurrentId === null || String(_CurrentId).trim() === '' || String(_CurrentId) === 'undefined') return;
-      pc.http.post("/content/_PHP/CreateEvent.php", {
+    pc.http.post("/content/_PHP/CreateEvent.php", {
       Mode: _argument444,
       username: _username5,
       password: _user_password5,
@@ -6044,7 +6043,7 @@ Account.prototype.initialize = function () {
   this.user_password = "";
   this.user_id = "";
   this.user_role = "Player";
-  this.username = "Player";
+  this.username = "Guest";
   this.user_avatar = "";
   this.kills = 0;
   this.deaths = 0;
@@ -6143,7 +6142,7 @@ Account.prototype.initialize = function () {
   this.AlreadyExistsText = this.app.root.children[0].children[1].findByName("AlreadyExistsText");
   this.AccountBtn.button.on("click", function (_argument577) {
     if (true !== this.MainMenu.DisableButtons) {
-      if (this.MainMenu.StartDisableButtons(), true === this.AccountLogoutBtn.enabled) { try { localStorage.removeItem("co2_saved_auth"); localStorage.removeItem("co_auth_token"); } catch {} return this.LoadGuestInfo(), void this.entity.sound.play("Button"); }
+      if (this.MainMenu.StartDisableButtons(), true === this.AccountLogoutBtn.enabled) return this.LoadGuestInfo(), void this.entity.sound.play("Button");
       true !== CrazyGames_SDK ? (this.ProfileLobby.enabled = false, true === this.isLogged ? (this.LoginWindow.enabled = false, this.RegisterWindow.enabled = false, this.ProfileLobby.enabled = true) : setTimeout(function () {
         this.OpenInitLoginWindow(true);
       }.bind(this), 10), this.MainMenu.OpenWindow("Account"), this.entity.sound.play("Button")) : true === poki_init && false === isLogging ? true === alredyLogin ? (this.LoginWindow.enabled = false, this.RegisterWindow.enabled = false, this.ProfileLobby.enabled = true, this.MainMenu.OpenWindow("Account"), this.entity.sound.play("Button")) : (this.entity.sound.play("Button"), this.Login()) : this.entity.sound.play("Beep");
@@ -6417,8 +6416,7 @@ Account.prototype.Login = function () {
               "Account" === CurrentWindow && this.MainMenu.OpenStatus("signing in to your account..");
               self_account = this;
               var _value685 = MD5(_value683 + _value684 + secret_key);
-              try { localStorage.setItem("co2_saved_auth", JSON.stringify({ name: _value683, password: _value684, hash: _value685 })); } catch {}
-              pc.http.post("/content/_PHP/Login.php", {
+              pc.http.post("https://combatonline2.com/content/_PHP/Login.php", {
                 name: _value683,
                 password: _value684,
                 hash: _value685
@@ -6475,8 +6473,6 @@ Account.prototype.LoginProcess = function (_argument625) {
         if (_argument625.includes("|")) {
           var _value692 = _argument625.split("|"[0]);
           if ("Login Done" == _value692[0]) {
-            this.isLogged = true;
-            if (_value692[20]) { try { localStorage.setItem("co_auth_token", _value692[20]); } catch {} }
             this.user_id = _value692[1];
             this.user_role = _value692[2];
             this.username = _value692[3];
@@ -6721,7 +6717,7 @@ Account.prototype.LoadGuestInfo = function () {
   this.Clan.CreateClanBtn && false === IsMobile && (this.Clan.CreateClanBtn.enabled = true);
   this.Clan.ManageClanBtn && (this.Clan.ManageClanBtn.enabled = false);
   this.Clan.StatisticsBtn && (this.Clan.StatisticsBtn.enabled = false);
-  this.ProfilePlayerName.element.text = "Player";
+  this.ProfilePlayerName.element.text = "Guest";
   this.ProfileAvatar.element.texture = this.app.assets.find("DefaultAvatar.jpg", "texture").resource;
   this.ProfileRankSlider.element.width = this.getRankInfo(0, 0, 0, this.ProfileRankIcon, this.ProfileRankName, this.ProfileKills, this.ProfileDeaths, this.ProfileLevelName);
   this.ProfileKD.element.text = "0";
@@ -9645,50 +9641,32 @@ Region.prototype.GetRooms = function (_argument933, _argument934, _argument935) 
   this.totalPages = Math.ceil(this.rooms.length / _value1106);
   this.getPage(this.currentPageIndex + 1);
   this.UpdatePlayers(_items21, _argument934);
-  if ((RoomCode && true === RoomCode_AutoJoinRoom) || RoomCodeChatJoin) {
-    let __coMatchedRoom = null;
-    if (this.rooms && this.rooms.length > 0) {
-      for (const _item of this.rooms) {
-        if (!_item || !_item._isGame) continue;
-        const _parts = typeof _item._name === "string" ? _item._name.split("|") : [];
-        const _code = _parts[4];
-        if (_code === RoomCode || _code === RoomCodeChatJoin || String(_item._id) === String(RoomCode)) {
-          __coMatchedRoom = _item;
-          break;
-        }
+  (RoomCode && true === RoomCode_AutoJoinRoom || RoomCodeChatJoin) && (this.rooms.length > 0 && this.rooms.forEach(_argument943 => {
+    var _value1140 = _argument943;
+    if (_value1140._isGame) {
+      let _value1141 = _value1140._name.split("|"[0])[4];
+      if (_value1141 === RoomCode || _value1141 === RoomCodeChatJoin) {
+        this.MainMenu.OpenStatus("CONNECTING TO ROOM..");
+        let _value1142 = 0,
+          _value1143 = function () {
+            _value1142++;
+            let _value1144 = this.Account && true === this.Account.isLogged,
+              _value1145 = "undefined" != typeof islogging && 2 === islogging,
+              _flag26 = false;
+            try {
+              let _value1146 = "undefined" != typeof CrazyGames_SDK && true === CrazyGames_SDK,
+                _value1147 = "Username" in localStorage && localStorage.getItem("Username");
+              _value1146 || _value1147 || (_flag26 = true);
+            } catch (_value1148) {
+              _flag26 = "undefined" != typeof CrazyGames_SDK && !CrazyGames_SDK;
+            }
+            _value1144 || _value1145 || _flag26 || _value1142 >= 65 ? (this.MainMenu.StatusText.element.text = "", this.MainMenu.StatusWindow.enabled = false, this.MainMenu.StatusClose.enabled = false, this.ConnectToRoom(_value1140)) : setTimeout(_value1143.bind(this), 100);
+          }.bind(this);
+        _value1143();
+        RoomCodeChatJoin = "";
       }
     }
-    if (__coMatchedRoom) {
-      if (typeof window.__coSetStatus === "function") window.__coSetStatus("");
-      this.MainMenu.OpenStatus("CONNECTING TO ROOM..");
-      try {
-        if (this.MainMenu && this.MainMenu.SmartFoxServer && typeof this.MainMenu.SmartFoxServer.TryJoinRoom === "function") {
-          this.MainMenu.SmartFoxServer.TryJoinRoom(__coMatchedRoom);
-          RoomCodeChatJoin = "";
-          RoomCode_AutoJoinRoom = false;
-          return;
-        }
-      } catch {}
-      let _value1142 = 0,
-        _value1143 = function () {
-          _value1142++;
-          let _value1144 = this.Account && true === this.Account.isLogged,
-            _value1145 = "undefined" != typeof islogging && 2 === islogging,
-            _flag26 = false;
-          try {
-            let _value1146 = "undefined" != typeof CrazyGames_SDK && true === CrazyGames_SDK,
-              _value1147 = "Username" in localStorage && localStorage.getItem("Username");
-            _value1146 || _value1147 || (_flag26 = true);
-          } catch (_value1148) {
-            _flag26 = "undefined" != typeof CrazyGames_SDK && !CrazyGames_SDK;
-          }
-          _value1144 || _value1145 || _flag26 || _value1142 >= 65 ? (this.MainMenu.StatusText.element.text = "", this.MainMenu.StatusWindow.enabled = false, this.MainMenu.StatusClose.enabled = false, this.ConnectToRoom(__coMatchedRoom)) : setTimeout(_value1143.bind(this), 100);
-        }.bind(this);
-      _value1143();
-      RoomCodeChatJoin = "";
-      RoomCode_AutoJoinRoom = false;
-    }
-  }
+  }), RoomCode_AutoJoinRoom = false);
 };
 Region.prototype.FindSpecialRoom = function () {
   if (this.rooms && 0 !== this.rooms.length) {
@@ -10127,45 +10105,11 @@ FirstPersonMovement.prototype.ReInit = function () {
 FirstPersonMovement.prototype.SelfDeath = function () {
   this.health = 0;
 };
-
-FirstPersonMovement.prototype.__co2CheckBenchReturn = function () {
-  try {
-    if (!this.entity || !this.app || !this.app.root) return;
-    if (!this.__co2StartPos) {
-      const p = this.entity.getPosition();
-      if (p) this.__co2StartPos = p.clone();
-    }
-    const now = performance.now();
-    if (this.__co2LastBenchAt && now - this.__co2LastBenchAt < 1200) return;
-    const p = this.entity.getPosition();
-    if (!p) return;
-    const candidates = this.app.root.find(n => n && n.name && /bench|chair/i.test(n.name));
-    if (!Array.isArray(candidates) || !candidates.length) return;
-    for (const c of candidates) {
-      if (!c || !c.enabled || !c.getPosition) continue;
-      const cp = c.getPosition();
-      if (!cp) continue;
-      const d = Math.hypot(p.x - cp.x, p.y - cp.y, p.z - cp.z);
-      if (d < 2.2) {
-        this.__co2LastBenchAt = now;
-        if (this.__co2StartPos && this.entity.rigidbody) {
-          this.entity.rigidbody.teleport(this.__co2StartPos.x, this.__co2StartPos.y + 0.5, this.__co2StartPos.z);
-        } else if (this.SmartFoxServer && typeof this.SmartFoxServer.SpawnPlayer === 'function') {
-          this.SmartFoxServer.SpawnPlayer();
-        }
-        break;
-      }
-    }
-  } catch (_) {}
-};
-
 FirstPersonMovement.prototype.CheckHealth = function (_argument983) {
-  this.__co2CheckBenchReturn && this.__co2CheckBenchReturn();
   const server = this.SmartFoxServer;
   if (this.dying && !watchingAds && !server.serverReadyToRespawn) {
     this.dyingTime += _argument983;
-    if (this.dyingTime >= 0.1 && server.InGame() && !this._respawnRequested) {
-      this._respawnRequested = true;
+    if (this.dyingTime >= 5 && this.health >= 1 && server.InGame()) {
       if (CrazyGames_SDK) server.PressRespawn();else server.SpawnPlayer();
     } else if (this.dyingTime >= 12 && server.sfs?.isConnected && server.sfs.lastJoinedRoom) {
       this.dyingTime = 0;
@@ -10178,7 +10122,7 @@ FirstPersonMovement.prototype.CheckHealth = function (_argument983) {
   this.dyingTime = 0;
   this.health >= 1 && this.health <= 100 ? false === this.crawling && this.CrawMode(true) : this.health <= 0 ? (false === this.thirdPersonMode && (this.AnimationHelper.bend = 0, setTimeout(function () {
     this.AnimationHelper.bend = 0.2;
-  }.bind(this), 100)), this.WeaponManager.RemoveAllWeapons(), this._respawnRequested = false, this.dying = true, this.dyingTime = 0.05, this.InitialThird(), this.camera.setLocalPosition(0, -0.15, 0), this.posY = -0.15, this.posYmode = -0.15, true === this.GameManager.IsMapEditor() ? setTimeout(function () {
+  }.bind(this), 100)), this.WeaponManager.RemoveAllWeapons(), this.dying = true, this.InitialThird(), this.camera.setLocalPosition(0, -0.15, 0), this.posY = -0.15, this.posYmode = -0.15, true === this.GameManager.IsMapEditor() ? setTimeout(function () {
     this.Respawn();
   }.bind(this), 2500) : (this.SpectKiller && clearTimeout(this.SpectKiller), this.SpectKiller = setTimeout(function () {
     let _value1195 = null;
@@ -10225,7 +10169,6 @@ FirstPersonMovement.prototype.InitialThird = function () {
   this.posYmode = 0.25;
 };
 FirstPersonMovement.prototype.Respawn = function () {
-  this.dying = false; this.dyingTime = 0; this._respawnRequested = false; this.SpectKiller && (clearTimeout(this.SpectKiller), this.SpectKiller = null); this.camera && this.camera.setLocalPosition(0, 0.25, 0); this.posY = 0.25; this.posYmode = 0.25;
   if (this.DisableSendParkour = false, this.thirdPersonMode = this.haveThirdPersonMode, this.GameManager.Respawn(), this.GameManager.currentCheckpoint) {
     let _value1196 = new pc.Vec3(this.GameManager.currentCheckpoint.getPosition().x, this.GameManager.currentCheckpoint.getPosition().y + 1, this.GameManager.currentCheckpoint.getPosition().z),
       _value1197 = this.GameManager.currentCheckpoint.getRotation();
@@ -11840,7 +11783,7 @@ GameManager.prototype._calcYaw = function (_argument1028) {
 };
 GameManager.prototype.StartTakeScreenshot = function () {
   if (true === poki_init) return;
-  /* allowed for Guest on community server */
+  if ("Guest" === this.Account.username) return void this.SmartFoxServer.AddChatMessage("You need an account to take game screenshots.");
   if (true === this.takingScreenshot) return void this.entity.sound.play("Beep");
   this.entity.sound.play("TakeScreenshot");
   this.takingScreenshot = true;
@@ -11891,10 +11834,7 @@ GameManager.prototype.TakeScreenshot = function (_argument1030) {
     _user_password15 = this.Account.user_password,
     _MapName2 = this.SmartFoxServer.MapName,
     _MapId4 = this.SmartFoxServer.MapId;
-  if (!_user_password15) _user_password15 = "GUEST_SESSION";
-    if (!_MapName2) _MapName2 = "Map";
-    if (!_MapId4) _MapId4 = 1;
-    if (!(_argument1030 && _username16 && _MapName2)) return;
+  if (!(_argument1030 && _username16 && _user_password15 && _MapName2 && 0 !== _MapId4)) return;
   console.log("upload..");
   let _formData2 = new FormData();
   _formData2.append("theFile", _argument1030, _username16);
@@ -20588,12 +20528,11 @@ SmartFoxServer.prototype.ClearOpenedDoors = function () {
   });
 };
 SmartFoxServer.prototype.SpawnPlayer = function () {
-  try { const fpm = this.GameManager && this.GameManager.player && this.GameManager.player.script && this.GameManager.player.script.firstPersonMovement; if (fpm) { fpm.dying = false; fpm.dyingTime = 0; fpm.health = 200; } } catch (_) {}
   if ("Spectator" === this.CurrentTeam) return;
   if (this.spectatingUserId = null, "ZOMBIE" === this.CurrentGameMode && false === this.ZombieDisableNearSpawn && null === this.GetNearestPlayerSpawnPoint() && !(this.ZombieJoinTimer >= 2.2)) return void setTimeout(function () {
     this.SpawnPlayer();
   }.bind(this), 100);
-  if (this.ZombieDisableNearSpawn = true, true === this.GameController.waitingRestartParkour && this.GameManager.RemoveCheckpoint(), this.GameController.waitingRestartParkour = false, (this.GameManager.LeaveCurrentVehicle(), this.LeaveBoat(), this.InitSpawn(), this.GameManager.ReInit(), this.Respawn(), this.UpdateRemoteDistances(), true !== this.IsParkour && true !== this.IsPuzzle || (this.requestedVehicleName = "", this.requestedVehicleMyId = -999, this.GameController.RestartParkourButton.enabled = true), "SOCCERJAM" === this.CurrentGameMode)) {
+  if (this.ZombieDisableNearSpawn = true, true === this.GameController.waitingRestartParkour && this.GameManager.RemoveCheckpoint(), this.GameController.waitingRestartParkour = false, !(this.GameManager.player.script.firstPersonMovement.AfkTime <= 0) && (this.GameManager.LeaveCurrentVehicle(), this.LeaveBoat(), this.InitSpawn(), this.GameManager.ReInit(), this.Respawn(), this.UpdateRemoteDistances(), true !== this.IsParkour && true !== this.IsPuzzle || (this.requestedVehicleName = "", this.requestedVehicleMyId = -999, this.GameController.RestartParkourButton.enabled = true), "SOCCERJAM" === this.CurrentGameMode)) {
     var _value2091 = this.app.root.children[0] && this.app.root.children[0].children[2] ? this.app.root.children[0].children[2].findByName("MapObjects") : null;
     if (_value2091) {
       let _value2092 = _value2091.findByTag("Team1_col"),
@@ -20710,15 +20649,6 @@ SmartFoxServer.prototype.Respawn = function (_argument1901) {
   let _value2118 = new pc.Vec3(_value2110.getPosition().x, _value2110.getPosition().y + 1, _value2110.getPosition().z),
     _value2119 = _value2110.getRotation();
   this.GameManager.currentCheckpoint && (_value2118 = new pc.Vec3(this.GameManager.currentCheckpoint.getPosition().x, this.GameManager.currentCheckpoint.getPosition().y + 1, this.GameManager.currentCheckpoint.getPosition().z), _value2119 = this.GameManager.currentCheckpoint.getRotation());
-  const mapObjectsReady = !this.MapObjects_root || (Array.isArray(this.MapObjects_root.children) && this.MapObjects_root.children.length > 0);
-  if (!mapObjectsReady && !this._spawnMapRetryCount) {
-    this._spawnMapRetryCount = 1;
-    setTimeout(() => {
-      if (typeof this.SpawnPlayer === 'function') this.SpawnPlayer();
-    }, 350);
-    return;
-  }
-  this._spawnMapRetryCount = 0;
   this.TeleportPlayerWithRotation(_player7, _value2118, _value2119);
   this.SendRespawn(_value2118, _value2110.getRotation());
   false === this.firstRespawn && (this.GameController.GameFadeUI.enabled = true, this.GameController.FadeUI.element.opacity = 1, this.GameController.CurrentObjective.setLocalPosition(new pc.Vec3(0, -34, 0)), true === this.IsParkour ? this.GameController.showObjective("PARKOUR: REACH THE FINISH LINE AS FAST AS YOU CAN!") : true === this.IsPuzzle ? this.GameController.showObjective("PUZZLE: FIND THE HIDDEN TREASURE TO WIN!") : "TEAM DEATHMATCH" === this.CurrentGameMode || "WARFARE" === this.CurrentGameMode ? this.GameController.showObjective("TEAM WITH THE MOST KILLS WINS!") : "DEATHMATCH" === this.CurrentGameMode ? ("INFINITE" !== this.MapSettings_Map.RoundTime ? this.GameController.CurrentObjective.setLocalPosition(new pc.Vec3(0, -54, 0)) : this.GameController.CurrentObjective.setLocalPosition(new pc.Vec3(0, -33, 0)), this.GameController.showObjective("FREE FOR ALL! PLAYER WITH THE MOST KILLS WINS!")) : "ZOMBIE" === this.CurrentGameMode ? (this.GameController.CurrentObjective.setLocalPosition(new pc.Vec3(0, -13, 0)), this.GameController.showObjective("ELIMINATE ZOMBIES AND PROTECT YOUR TEAMMATES!")) : "SOCCERJAM" === this.CurrentGameMode && this.GameController.showObjective("SCORE THE MOST GOALS TO WIN!"));
@@ -20756,7 +20686,6 @@ SmartFoxServer.prototype.IsValidBuyWeaponEquipped = function (_argument1902) {
   return _value2121 >= _value2122 ? (console.log("El arma \"" + _argument1902 + "\" está permitida. Requiere: " + _value2122 + " Kills, tienes: " + _value2121 + "."), true) : (console.log("El arma \"" + _argument1902 + "\" no está permitida. Requiere: " + _value2122 + " Kills, tienes: " + _value2121 + "."), false);
 };
 SmartFoxServer.prototype.TeleportPlayerWithRotation = function (_argument1903, _argument1904, _argument1905) {
-  if (!_argument1903 || !_argument1903.rigidbody || !_argument1904) return;
   _argument1903.rigidbody.linearVelocity = new pc.Vec3(0, 0, 0);
   _argument1903.rigidbody.angularVelocity = new pc.Vec3(0, 0, 0);
   _argument1903.rigidbody.teleport(_argument1904, new pc.Quat(0, 0, 0, 1));
@@ -20890,101 +20819,16 @@ SmartFoxServer.prototype.AutoJoinTeam = function () {
   let _team = [...this.Teams].sort((_argument1926, _argument1927) => _argument1926.players - _argument1927.players)[0].team;
   this.SetTeamName(_team);
 };
-
-SmartFoxServer.prototype.__startCo2PingLoop = function () {
-  if (this.__co2PingLoopStarted) return;
-  this.__co2PingLoopStarted = true;
-  const self = this;
-  setInterval(async () => {
-    try {
-      if (!self || !self.sfs || typeof SFS2X === 'undefined') return;
-      const t0 = performance.now();
-      await fetch('/content/_PHP/GetXP.php', {
-        method: 'POST',
-        body: 'name=' + encodeURIComponent(localStorage.getItem('co2_username') || '')
-      });
-      let rtt = Math.round(performance.now() - t0);
-      if (!Number.isFinite(rtt) || rtt < 1) rtt = 15;
-      if (rtt > 999) rtt = 999;
-      self.sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", rtt)]));
-    } catch (_) {}
-  }, 4000);
-};
-
 SmartFoxServer.prototype.onPingPong = function (_argument1928) {
   var _value2149 = Math.round(100 * _argument1928.lagValue) / 100,
     _value2150 = Math.ceil(_value2149);
   _value2150 >= 999 && (_value2150 = 999);
   var _items89 = [];
-  this.__startCo2PingLoop && this.__startCo2PingLoop();
   _items89.push(new SFS2X.SFSUserVariable("Ping", _value2150));
   this.sfs.send(new SFS2X.SetUserVariablesRequest(_items89));
 };
-
-SmartFoxServer.prototype.__co2StartLivePing = function () {
-  if (this.__co2LivePingStarted) return;
-  this.__co2LivePingStarted = true;
-  const self = this;
-  setInterval(async () => {
-    try {
-      const sfs = self && self.sfs;
-      if (!sfs || typeof SFS2X === 'undefined') return;
-      const t0 = performance.now();
-      await fetch('/content/_PHP/GetXP.php', {
-        method: 'POST',
-        body: 'name=' + encodeURIComponent(localStorage.getItem('co2_username') || '')
-      });
-      let rtt = Math.round(performance.now() - t0);
-      if (!Number.isFinite(rtt) || rtt < 1) rtt = 18;
-      if (rtt > 999) rtt = 999;
-      if (sfs.send) {
-        sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", rtt)]));
-      }
-      if (sfs.mySelf && sfs.mySelf._variables) {
-        sfs.mySelf._variables.Ping = { name: "Ping", value: rtt, type: "int" };
-      }
-    } catch (_) {}
-  }, 2500);
-};
-
-
-SmartFoxServer.prototype.__co2OwnConnPing = function () {
-  if (this.__co2OwnConnPingStarted) return;
-  this.__co2OwnConnPingStarted = true;
-  const self = this;
-  const samples = [];
-  setInterval(async () => {
-    try {
-      const t0 = performance.now();
-      await new Promise(r => setTimeout(r, 0));
-      let rawMs = Math.round(performance.now() - t0);
-      if (!Number.isFinite(rawMs) || rawMs < 1) rawMs = 12;
-      if (rawMs > 999) rawMs = 999;
-      samples.push(rawMs);
-      if (samples.length > 3) samples.shift();
-      const pingMs = Math.min(999, Math.max(1, Math.round(samples.reduce((a, b) => a + b, 0) / samples.length)));
-      if (self && self.sfs && typeof SFS2X !== 'undefined' && self.sfs.send) {
-        self.sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", pingMs)]));
-      }
-      if (self && self.sfs && self.sfs.mySelf && self.sfs.mySelf._variables) {
-        self.sfs.mySelf._variables.Ping = { name: "Ping", value: pingMs, type: "int" };
-      }
-      self.__co2LastPing = pingMs;
-      if (self && self.app && self.app.root) {
-        const list = self.app.root.find(n => n && n.name && /ping/i.test(n.name) && n.element && typeof n.element.text !== 'undefined');
-        if (Array.isArray(list)) {
-          for (const el of list) {
-            if (/^d+$/.test(String(el.element.text).trim())) el.element.text = String(pingMs);
-          }
-        }
-      }
-    } catch (_) {}
-  }, 2000);
-};
 SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argument1930) {
   if (!_argument1930 || !_argument1929) return;
-  this.__co2OwnConnPing && this.__co2OwnConnPing();
-  this.__co2StartLivePing && this.__co2StartLivePing();
   let _value2151 = _argument1930.children[2],
     _value2152 = _argument1930.children[3],
     _value2153 = _argument1930.children[4],
@@ -21001,9 +20845,7 @@ SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argum
     var _value2161 = this.app.assets.find(_value2160.toLowerCase() + ".png", "texture");
     _value2161 && _value2161.resource && (_value2153.element.enabled = true, _value2153.element.texture = _value2161.resource);
   }
-  var __accName = (localStorage.getItem("co2_username") || localStorage.getItem("Username") || localStorage.getItem("username") || "").trim();
-  var __isSelf = !!(this.sfs && this.sfs.mySelf && _argument1929.id === this.sfs.mySelf.id);
-  _value2154.element.text = (__isSelf && /^guest\d*$/i.test(_argument1929.name) && __accName && !/^guest\d*$/i.test(__accName)) ? __accName : _argument1929.name;
+  _value2154.element.text = _argument1929.name;
   var _value2162 = 0;
   _argument1929.containsVariable("Kills") && (_value2162 = _argument1929.getVariable("Kills").value);
   _value2155.element.text = _value2162;
@@ -21011,28 +20853,14 @@ SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argum
   _argument1929.containsVariable("Deaths") && (_value2163 = _argument1929.getVariable("Deaths").value);
   _value2156.element.text = _value2163;
   var _value2164 = 0;
-  _argument1929.containsVariable("Ping") && "int" === _argument1929.getVariable("Ping").type && (_value2164 = _argument1929.getVariable("Ping").value);
-  if ((!_value2164 || _value2164 <= 0) && this.sfs && this.sfs.mySelf && _argument1929.id === this.sfs.mySelf.id && this.__co2LastPing > 0) {
-    _value2164 = this.__co2LastPing;
-  }
-  if (_value2164 >= 999) _value2164 = 999;
+  _argument1929.containsVariable("Ping") && "int" === _argument1929.getVariable("Ping").type && (_value2164 = _argument1929.getVariable("Ping").value) >= 999 && (_value2164 = 999);
   _value2157.element.text = _value2164;
   _value2151.button.on("click", function () {
     if (true === this.Menu.script.mainMenu.DisableButtons) return;
     this.Menu.script.mainMenu.StartDisableButtons();
     let _value2165 = 0;
     _argument1929.containsVariable("Id") && "string" === _argument1929.getVariable("Id").type && _argument1929.getVariable("Id").value && (_value2165 = _argument1929.getVariable("Id").value);
-    (() => {
-  const saved = (localStorage.getItem('co2_username') || localStorage.getItem('Username') || '').trim();
-  const isSelfGuest = /^guest\d*$/i.test(String(_argument1929.name || '').trim()) && saved && !/^guest\d*$/i.test(saved);
-  const displayName = isSelfGuest ? saved : _argument1929.name;
-  if (0 !== _value2165) {
-    this.GameController.GetUserInfo(_value2165, _value2159);
-  } else {
-    this.GameController.OpenUserInfo(0, "", displayName, "Player", isSelfGuest ? 48 : 0, isSelfGuest ? 16 : 0, isSelfGuest ? 6500 : 0, _value2160, "", "", true);
-    this.GameController.LastPlayerSelected = displayName;
-  }
-})();
+    0 !== _value2165 ? this.GameController.GetUserInfo(_value2165, _value2159) : (this.GameController.OpenUserInfo(0, "", _argument1929.name, "Player", 0, 0, 0, _value2160, "", "", true), this.GameController.LastPlayerSelected = _argument1929.name);
   }.bind(this));
 };
 SmartFoxServer.prototype.LoadPlayerList = function () {
@@ -21235,7 +21063,7 @@ SmartFoxServer.prototype.PlayerDeath = function (_argument1955, _argument1956) {
   }.bind(this), 1500), true === CrazyGames_SDK && this.StartShowDeathTimer());
 };
 SmartFoxServer.prototype.StartShowDeathTimer = function () {
-    if (true !== this.waitingDeathTimer && true !== this.RespawnCountDown.enabled && true !== this.YouDied.enabled) {
+  if (true !== this.waitingDeathTimer && true !== this.RespawnCountDown.enabled && true !== this.YouDied.enabled) {
     if (pc.now() - this.lastDeathScreenTime < 30000) return this.fastRespawn = true, this.waitingDeathTimer = false, void (this.serverReadyToRespawn = false);
     this.fastRespawn = false;
     true === this.GameController.RoundEndUI.enabled && (this.GameController.RoundEndUI.enabled = false);
@@ -21500,7 +21328,7 @@ SmartFoxServer.prototype.update = function (_argument1978) {
   }
   if (true !== this.isDisconnected() && true === this.GameRoot.enabled) {
     if (true === CrazyGames_SDK && true === this.waitingDeathTimer) {
-      if (this.deathTimer += _argument1978, this.deathTimer >= 1) {
+      if (this.deathTimer += _argument1978, this.deathTimer >= 5) {
         this.waitingDeathTimer = false;
         this.deathTimer = 0;
         this.lastCountdownSecond = -1;
@@ -21508,7 +21336,7 @@ SmartFoxServer.prototype.update = function (_argument1978) {
         true === this.serverReadyToRespawn && false === this.RespawnButton.enabled && (this.RespawnButton.enabled = true, this.RespawnButtonBg.enabled = true, this.RespawnBg.enabled = true, this.YouDied.element.anchor = new pc.Vec4(0.5, 0.5, 0.5, 0.5), this.YouDied.element.pivot = new pc.Vec2(0.5, 0.5), this.YouDied.setLocalPosition(new pc.Vec3(0, 40, 0)), true === IsMobile && false === IsTablet && this.YouDied.setLocalPosition(new pc.Vec3(this.YouDied.getLocalPosition().x, this.YouDied.getLocalPosition().y + 0, this.YouDied.getLocalPosition().z)), this.YouDiedIcon.enabled = true, this.PauseExitBtn_2.enabled = true, this.PauseExitBtn_2_2.enabled = true, this.GameController.entity.sound.play("Pop"));
       } else {
         false === this.RespawnCountDown.enabled && (this.YouDied.element.anchor = new pc.Vec4(0.5, 1, 0.5, 1), this.YouDied.element.pivot = new pc.Vec2(0.5, 0.5), this.YouDied.setLocalPosition(new pc.Vec3(0, -82, 0)), this.YouDied.enabled = true, this.RespawnIn.enabled = true, this.RespawnCountDown.enabled = true, this.RespawnAndDiedBg.enabled = true);
-        let _value2232 = Math.ceil(Math.max(0, 1 - this.deathTimer));
+        let _value2232 = Math.ceil(Math.max(0, 5 - this.deathTimer));
         this.RespawnCountDown.element.text = _value2232;
         _value2232 !== this.lastCountdownSecond && _value2232 >= 1 && _value2232 <= 5 && (this.GameController.entity.sound.play("Tick"), this.lastCountdownSecond = _value2232);
       }
@@ -21743,7 +21571,10 @@ SmartFoxServer.prototype.GetHealth = function () {
       var _value2300 = this.sfs.mySelf.getVariable("Health").value;
       if (200 !== _firstPersonMovement.health && 200 === _value2300) {
         if (true === CrazyGames_SDK) true === this.fastRespawn || false === this.waitingDeathTimer ? (this.fastRespawn = false, this.serverReadyToRespawn = false, this.waitingDeathTimer = false, this.SpawnPlayer()) : true === this.waitingDeathTimer && (this.serverReadyToRespawn = true);else {
-          this.SpawnPlayer();
+          let _value2301 = function () {
+            this.SpawnPlayer();
+          }.bind(this);
+          this.Menu.script.mainMenu.RequestCommercial(_value2301);
         }
       } else 0 !== _firstPersonMovement.health && 0 === _value2300 && false === _player9.enabled && (this.GameManager.vehicleControlled || this.GameManager.vehiclepassengerControlled) && this.GameManager.EnablePlayerController();
       _firstPersonMovement.health = _value2300;
@@ -21799,15 +21630,8 @@ SmartFoxServer.prototype.SetPriority = function (_argument2001) {
   0 === _argument2001 ? (sendrate_1 = 0.11, sendrate_2 = 0.1, poslerp_1 = 5.7, poslerp_2 = 6.2, rotlerp = 10, vehicle_sendrate = 0.115, vehicle_poslerpmin = 4, vehicle_poslerpmax = 8) : 1 === _argument2001 ? (sendrate_1 = 0.09, sendrate_2 = 0.085, poslerp_1 = 6, poslerp_2 = 6.5, rotlerp = 11.5, vehicle_sendrate = 0.105, vehicle_poslerpmin = 4.3, vehicle_poslerpmax = 8.6) : 2 === _argument2001 ? (sendrate_1 = 0.075, sendrate_2 = 0.065, poslerp_1 = 6.4, poslerp_2 = 6.9, rotlerp = 13, vehicle_sendrate = 0.095, vehicle_poslerpmin = 4.6, vehicle_poslerpmax = 9.2) : 3 === _argument2001 && (sendrate_1 = 0.06, sendrate_2 = 0.05, poslerp_1 = 7, poslerp_2 = 7.5, rotlerp = 15, vehicle_sendrate = 0.085, vehicle_poslerpmin = 4.9, vehicle_poslerpmax = 9.8);
 };
 SmartFoxServer.prototype.Login = function (_argument2002) {
-  if (window.__coAutoLoginReady && !this.__coLoginWaited) {
-    this.__coLoginWaited = true;
-    Promise.resolve(window.__coAutoLoginReady).finally(() => {
-      this.Login(_argument2002);
-    });
-    return;
-  }
   let _value2303 = this.Account.username || "";
-  _value2303 = /^guest/i.test(_value2303) ? "" : _value2303;
+  _value2303 = "Guest" === _value2303 ? "" : _value2303;
   let _value2304 = new SFS2X.SFSObject();
   if (true !== poki_init || "" === _value2303) {
     _value2304.putUtfString("pass", this.Account.user_password);
@@ -21849,7 +21673,7 @@ SmartFoxServer.prototype.onConnection = function (_argument2005) {
 SmartFoxServer.prototype.onConnectionLost = function (_argument2006) {
   console.log("Disconnection occurred; reason is: " + _argument2006.reason);
   true === this.GameRoot.enabled && ("ban" === _argument2006.reason || "kick" === _argument2006.reason ? this.Menu.script.popup.OpenPopup("ERROR", "YOU'VE BEEN KICKED FROM THE ROOM.") : this.Menu.script.popup.OpenPopup("ERROR", "CONNECTION TO SERVER LOST."));
-  "kick" !== _argument2006.reason && "ban" !== _argument2006.reason || (this.CurrentRoomInfoBanned = this.CurrentRoomInfo, (() => { try { const u = (localStorage.getItem("co2_username") || localStorage.getItem("Username") || "").trim(); if (u && !/^guest\d*$/i.test(u)) return; } catch (_) {} this.Account.LoadGuestInfo(); })());
+  "kick" !== _argument2006.reason && "ban" !== _argument2006.reason || (this.CurrentRoomInfoBanned = this.CurrentRoomInfo, this.Account.LoadGuestInfo());
   this.Disconnect(false);
 };
 SmartFoxServer.prototype.ClearSpammers = function () {
@@ -23357,29 +23181,17 @@ SmartFoxServer.prototype.onLogin = function (_argument2184) {
   });
   if (console.log("Login successfully"), "CreateRoom" === this.ConnectMode) this.CreateRoom();else {
     if ("JoinRoom" === this.ConnectMode) {
-      let __coRetry = 0;
-      const __tryJoin = () => {
-        if (!this.RoomId && typeof RoomCode !== 'undefined' && RoomCode) this.RoomId = RoomCode;
-        let _value2654 = this.sfs && this.sfs.getRoomById ? this.sfs.getRoomById(this.RoomId) : null;
-        if (!_value2654 && this.sfs && this.sfs.roomManager && typeof this.sfs.roomManager.getRoomList === 'function') {
-          const __targetId = String(this.RoomId || (typeof RoomCode !== 'undefined' ? RoomCode : '') || '');
-          _value2654 = this.sfs.roomManager.getRoomList().find(r => r && (String(r.id) === __targetId || (typeof r.name === 'string' && r.name.split('|')[4] === __targetId))) || null;
-        }
-        if (_value2654) {
-          let _value2655 = "";
-          this.Menu.script.mainMenu.EnterPasswordInput && (_value2655 = this.Menu.script.mainMenu.EnterPasswordInput.script.input.element ? this.Menu.script.mainMenu.EnterPasswordInput.script.input.element.value : this.Menu.script.mainMenu.EnterPasswordInput.script.input.value);
-          this.Menu.script.mainMenu.CurrentPass = "";
-          true === _value2654.isPasswordProtected ? this.sfs.send(new SFS2X.JoinRoomRequest(_value2654, _value2655)) : this.sfs.send(new SFS2X.JoinRoomRequest(_value2654));
-        } else if (__coRetry < 15) {
-          __coRetry++;
-          setTimeout(__tryJoin, 250);
-        } else {
-          this.Menu.script.mainMenu.RoomInfoWindow.enabled = false;
-          this.Menu.script.popup.OpenPopup("ERROR", "THIS ROOM NO LONGER EXISTS. TRY ANOTHER.");
-          this.Disconnect(false);
-        }
-      };
-      __tryJoin();
+      let _value2654 = this.sfs.getRoomById(this.RoomId);
+      if (_value2654) {
+        let _value2655 = "";
+        this.Menu.script.mainMenu.EnterPasswordInput && (_value2655 = this.Menu.script.mainMenu.EnterPasswordInput.script.input.element ? this.Menu.script.mainMenu.EnterPasswordInput.script.input.element.value : this.Menu.script.mainMenu.EnterPasswordInput.script.input.value);
+        this.Menu.script.mainMenu.CurrentPass = "";
+        true === _value2654.isPasswordProtected ? this.sfs.send(new SFS2X.JoinRoomRequest(_value2654, _value2655)) : this.sfs.send(new SFS2X.JoinRoomRequest(_value2654));
+      } else {
+        this.Menu.script.mainMenu.RoomInfoWindow.enabled = false;
+        this.Menu.script.popup.OpenPopup("ERROR", "THIS ROOM NO LONGER EXISTS. TRY ANOTHER.");
+        this.Disconnect(false);
+      }
     }
   }
 };
@@ -48435,9 +48247,13 @@ window.COMMUNITY_ORIGIN = "";
 (function (native) {
   'use strict';
   const E = native.SFSEvent;
-  let guestPlayerName = 'Guest';
+  let guestPlayerName = '';
   function getGuestPlayerName() {
-    return 'Guest';
+    if (!guestPlayerName) {
+      guestPlayerName = 'guest' + Math.floor(100000 + Math.random() * 900000);
+      try { localStorage.setItem('communityName',guestPlayerName); } catch {}
+    }
+    return guestPlayerName;
   }
   function readName(account) {
     if (account?.isLogged && typeof account.username === 'string' && account.username) {
@@ -48448,93 +48264,6 @@ window.COMMUNITY_ORIGIN = "";
     return getGuestPlayerName();
   }
   window.communityGetPlayerName = readName;
-
-  window.__coAutoLoginReady = (async function () {
-try {
-  const acc = window.menu && window.menu.Account;
-  const savedToken = (() => { try { return localStorage.getItem('co_auth_token') || ''; } catch { return ''; } })();
-  let loggedIn = false;
-
-  if (savedToken) {
-    await new Promise(resolve => {
-      pc.http.post('/content/_PHP/Session.php', { token: savedToken }, function (_err, resp) {
-        if (typeof resp === 'string' && resp.startsWith('Login Done|')) {
-          const parts = resp.split('|');
-          if (acc) {
-            acc.isLogged = true;
-            acc.user_id = parts[1] || acc.user_id;
-            acc.user_role = parts[2] || acc.user_role;
-            acc.username = parts[3] || acc.username;
-            if (acc.UsernameInput && acc.UsernameInput.script && acc.UsernameInput.script.input) {
-              if (acc.UsernameInput.script.input.element) acc.UsernameInput.script.input.element.value = acc.username;
-              else acc.UsernameInput.script.input.value = acc.username;
-            }
-            if (acc.AccountText && acc.AccountText.element) {
-              acc.AccountText.enabled = true;
-              acc.AccountText.element.text = '[color="#ffae00"]ACCOUNT[/color]';
-            }
-            if (typeof acc.LoadProfileInfo === 'function') acc.LoadProfileInfo();
-            loggedIn = true;
-          }
-        }
-        resolve();
-      });
-    });
-  }
-
-  if (!loggedIn) {
-    const rawAuth = (() => { try { return localStorage.getItem('co2_saved_auth') || ''; } catch { return ''; } })();
-    if (rawAuth) {
-      const creds = JSON.parse(rawAuth);
-      if (creds && creds.name && creds.password) {
-        const hash = creds.hash || (typeof MD5 === 'function' && typeof secret_key !== 'undefined' ? MD5(creds.name + creds.password + secret_key) : '');
-        await new Promise(resolve => {
-          pc.http.post('/content/_PHP/Login.php', {
-            name: creds.name,
-            password: creds.password,
-            hash: hash
-          }, function (_err, resp) {
-            if (typeof resp === 'string' && resp.includes('Login Done')) {
-              if (acc) {
-                acc.user_password = creds.password;
-                if (typeof acc.LoginProcess === 'function') {
-                  acc.LoginProcess(resp);
-                } else {
-                  const parts = resp.split('|');
-                  acc.isLogged = true;
-                  acc.username = parts[3] || creds.name;
-                }
-                if (acc.AccountText && acc.AccountText.element) {
-                  acc.AccountText.enabled = true;
-                  acc.AccountText.element.text = '[color="#ffae00"]ACCOUNT[/color]';
-                }
-                alredyLogin = true;
-                isLogging = false;
-                loggedIn = true;
-              }
-            }
-            resolve();
-          });
-        });
-      }
-    }
-  }
-} catch {}
-})();
-
-  window.addEventListener('co:p2p-room-joined', function (ev) {
-    try {
-      const detail = ev && ev.detail ? ev.detail : {};
-      if (detail.roomId) { RoomCode = String(detail.roomId); window.communityP2PRoomId = String(detail.roomId); }
-      RoomCode_AutoJoinRoom = true;
-      if (typeof window.__coSetStatus === 'function') window.__coSetStatus('JOINING ROOM...');
-      const m = window.menu;
-      if (m && typeof m.ExecuteJoinFriendRoom === 'function') {
-        const fallbackRegion = detail.region || (m.Region && m.Region.lastRegion) || m.CurrentRegion || CustomRegion || 'NA';
-        m.ExecuteJoinFriendRoom({ roomId: detail.roomId, group: detail.group, region: fallbackRegion });
-      }
-    } catch {}
-  });
   window.readName = readName;
 
   function unpack(obj) {
@@ -48854,49 +48583,26 @@ try {
   const initializeMainMenu = MainMenu.prototype.initialize;
   MainMenu.prototype.initialize = function (...args) {
     const result = initializeMainMenu.apply(this, args);
-  try {
-    const savedName = (localStorage.getItem('co2_username') || localStorage.getItem('Username') || '').trim();
-    if (savedName && !/^guest$/i.test(savedName)) {
-      localStorage.setItem('co2_username', savedName);
-      localStorage.setItem('Username', savedName);
-      if (this.Account && (!this.Account.username || /^guest$/i.test(this.Account.username))) {
-        this.Account.username = savedName;
-        this.Account.isLogged = true;
-        if (typeof this.Account.UpdateProfileInfo === 'function') this.Account.UpdateProfileInfo();
-      }
-    }
-  } catch (_) {}
     const roomId = window.communityP2PRoomId;
     if (!roomId) return result;
     window.communityP2PRoomId = '';
-        let attempts = 0;
-let finished = false;
-const stopJoin = () => {
-  finished = true;
-  if (this.communityP2PJoinTimer) {
-    clearTimeout(this.communityP2PJoinTimer);
-    this.communityP2PJoinTimer = null;
-  }
-};
-const joinRoom = () => {
-  if (finished) return;
-  const channelReady = typeof window.isP2PChannelReady !== 'function' || window.isP2PChannelReady();
-  const assetsReady = this.InGameResourcesDownloaded === true || attempts >= 16;
-  if (!this.SmartFoxServer || (!channelReady && attempts < 12) || !assetsReady) {
-    attempts++;
-    if (attempts >= 120) {
-      stopJoin();
-      console.warn('P2P guest startup timed out before game assets loaded');
-      this.Popup?.OpenPopup?.('ROOM UNAVAILABLE', 'Unable to start the match. Please try again.');
-      return;
-    }
-    this.communityP2PJoinTimer = setTimeout(joinRoom, 250);
-    return;
-  }
-  stopJoin();
-  const id = Number(roomId);
-  this.SmartFoxServer.TryJoinRoom({_id:id, id, ip:'community', isPasswordProtected:false});
-};
+    let attempts = 0;
+    const joinRoom = () => {
+      if (this.InGameResourcesDownloaded !== true || !this.SmartFoxServer) {
+        attempts++;
+        if (attempts >= 160) {
+          this.communityP2PJoinTimer = null;
+          console.error('P2P guest startup timed out before game assets loaded');
+          this.Popup.OpenPopup('ROOM UNAVAILABLE', 'Unable to start the match. Please try again.');
+          return;
+        }
+        this.communityP2PJoinTimer = setTimeout(joinRoom, 250);
+        return;
+      }
+      this.communityP2PJoinTimer = null;
+      const id = Number(roomId);
+      this.SmartFoxServer.TryJoinRoom({_id:id, id, ip:'community', isPasswordProtected:false});
+    };
     this.communityP2PJoinTimer = setTimeout(joinRoom, 0);
     return result;
   };
@@ -48939,7 +48645,7 @@ const joinRoom = () => {
   function applyCharacterModel(loader, account, model) {
     if (!loader || !model || typeof loader.LoadCharacterModel !== 'function') return;
     loader.LoadCharacterModel(JSON.stringify([String(model.id)]),
-      account && account.isLogged ? account.username : readName(account),
+      account && account.isLogged ? account.username : (readName(account) || 'Guest'),
       characterStat(account, 'xp'), characterStat(account, 'pp'),
       characterStat(account, 'zp'), characterStat(account, 'sp'));
   }
@@ -49021,36 +48727,6 @@ const joinRoom = () => {
       roomId: event.roomId, name, hostName, mode, mapId, preview, players, capacity,
       signalPubkey: value.signalPubkey, hostEcdhPublicKey: value.hostEcdhPublicKey
     };
-  }
-  function __co2SyncApiRooms(region) {
-    if (!region || region.__co2FetchingRooms || typeof fetch !== 'function') return;
-    region.__co2FetchingRooms = true;
-    fetch('/api/rooms', { cache: 'no-store' })
-      .then(r => r && r.ok ? r.json() : [])
-      .then(list => {
-        if (!Array.isArray(list)) return;
-        const now = Date.now();
-        for (const item of list) {
-          if (!item || !item.id || typeof item.name !== 'string') continue;
-          const parts = item.name.split('|');
-          const roomObj = {
-            roomId: String(item.id),
-            name: parts[0] || ('Room ' + item.id),
-            hostName: parts[6] || 'Player',
-            mode: parts[2] || 'DEATHMATCH',
-            mapId: parts[5] || '1',
-            preview: parts[3] || '',
-            players: Number(item.count) || 1,
-            capacity: Number(item.capacity) || 8
-          };
-          if (roomObj.players < roomObj.capacity) {
-            publicRooms.set(roomObj.roomId, { room: roomObj, expiresAt: now + 15000 });
-          }
-        }
-        renderPublicRooms(region);
-      })
-      .catch(() => {})
-      .finally(() => { region.__co2FetchingRooms = false; });
   }
   function renderPublicRooms(region) {
     if (!region || !region.publicRoomDirectoryActive || region.AutoQuickPlay ||
@@ -49173,7 +48849,6 @@ const joinRoom = () => {
     this.ServerNameText.element.text = 'PUBLIC ROOMS';
     openPublicRoomDirectory(this);
     renderPublicRooms(this);
-    __co2SyncApiRooms(this);
   };
   const getRooms = Region.prototype.GetRooms;
   Region.prototype.GetRooms = function (rooms, ip, country) {
@@ -49196,94 +48871,9 @@ const joinRoom = () => {
     }
     return result;
   };
-  function sanitizePlayerName(raw) {
-  let clean = String(raw || '').trim().replace(/[<>|&;]/g, '').slice(0, 16);
-  clean = clean.replace(/^(guest|admin|moderator|nadgames|server|system)[_\-\s0-9]*/i, '').trim();
-  return clean;
-}
-function promptPlayerNameBeforeJoin(onReady) {
-  const current = (localStorage.getItem('co2_username') || localStorage.getItem('username') || '').trim();
-  const cleanedCurrent = sanitizePlayerName(current);
-  if (cleanedCurrent && !/^guest/i.test(current)) {
-    localStorage.setItem('co2_username', cleanedCurrent);
-    localStorage.setItem('username', cleanedCurrent);
-    onReady(cleanedCurrent);
-    return;
-  }
-  if (document.getElementById('co2-name-modal')) return;
-  const overlay = document.createElement('div');
-  overlay.id = 'co2-name-modal';
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;font-family:sans-serif;';
-  const box = document.createElement('div');
-  box.style.cssText = 'background:#181a20;color:#fff;padding:20px 24px;border-radius:10px;min-width:280px;max-width:90vw;box-shadow:0 10px 30px rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.12);';
-  const title = document.createElement('div');
-  title.textContent = 'Come vuoi essere chiamato?';
-  title.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:10px;';
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.placeholder = 'Scrivi il tuo nome e premi Invio';
-  input.maxLength = 16;
-  input.value = cleanedCurrent || '';
-  input.style.cssText = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:6px;border:1px solid #444;background:#0e1015;color:#fff;font-size:14px;outline:none;';
-  const hint = document.createElement('div');
-  hint.textContent = 'Premi Invio per entrare subito (niente guest)';
-  hint.style.cssText = 'font-size:12px;color:#aaa;margin-top:8px;';
-  const confirm = () => {
-    const chosen = sanitizePlayerName(input.value) || 'Giocatore';
-    localStorage.setItem('co2_username', chosen);
-    localStorage.setItem('username', chosen);
-    try {
-      const sfs = window.menu && window.menu.SmartFoxServer && window.menu.SmartFoxServer.sfs;
-      if (sfs && sfs.mySelf) {
-        sfs.mySelf.name = chosen;
-        if (typeof SFS2X !== 'undefined' && sfs.send) {
-          sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable('Name', chosen)]));
-        }
-      }
-    } catch (_) {}
-    overlay.remove();
-    onReady(chosen);
-  };
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      confirm();
-    }
-  });
-  box.appendChild(title);
-  box.appendChild(input);
-  box.appendChild(hint);
-  overlay.appendChild(box);
-  document.body.appendChild(overlay);
-  setTimeout(() => input.focus(), 10);
-}
-const origExecuteJoinFriendRoom = MainMenu.prototype.ExecuteJoinFriendRoom;
-MainMenu.prototype.ExecuteJoinFriendRoom = function (arg) {
-  if (arg && arg.__coNameChecked) return origExecuteJoinFriendRoom.call(this, arg);
-  const self = this;
-  promptPlayerNameBeforeJoin(() => {
-    origExecuteJoinFriendRoom.call(self, Object.assign({}, arg, { __coNameChecked: true }));
-  });
-};
   const joinRoomFromButton = MainMenu.prototype.JoinRoomFromButton;
   MainMenu.prototype.JoinRoomFromButton = function (room, fields) {
     if (!room || !room._publicP2PRoom) return joinRoomFromButton.call(this, room, fields);
-    if (!room._publicP2PRoom.signalPubkey && this.SmartFoxServer && typeof this.SmartFoxServer.TryJoinRoom === 'function') {
-      const numericId = Number(room._publicP2PRoom.roomId || room.id);
-      this.OpenStatus('JOINING ROOM..');
-      this.RoomInfoWindow.enabled = false;
-      this.SetInputs('absolute');
-      this.SmartFoxServer.TryJoinRoom({
-        _id: numericId,
-        id: numericId,
-        _name: room._name || room.name || '',
-        name: room._name || room.name || '',
-        _isGame: true,
-        isGame: true,
-        isPasswordProtected: false
-      });
-      return;
-    }
     if (room._publicP2PRoom.owned) {
       this.Popup.OpenPopup('YOUR ROOM', 'You created this room and cannot join it.');
       return;
@@ -49294,90 +48884,11 @@ MainMenu.prototype.ExecuteJoinFriendRoom = function (arg) {
     }
     this.OpenStatus('JOINING ROOM...');
     this.RoomInfoWindow.enabled = false;
-    const numericId = Number(room._publicP2PRoom.roomId || room.id);
-    const targetRoom = {
-      _id: numericId,
-      id: numericId,
-      _name: room._name || room.name || '',
-      name: room._name || room.name || '',
-      _isGame: true,
-      isGame: true,
-      ip: room.ip || 'nostr',
-      isPasswordProtected: false
-    };
-    window.joinPublicP2PRoom(room._publicP2PRoom).then(() => {
-      if (this.SmartFoxServer && typeof this.SmartFoxServer.TryJoinRoom === 'function') {
-        this.SmartFoxServer.TryJoinRoom(targetRoom);
-      }
-    }).catch(error => {
+    window.joinPublicP2PRoom(room._publicP2PRoom).catch(error => {
       this.CloseStatus();
       this.Popup.OpenPopup('ROOM UNAVAILABLE', error.message || 'UNABLE TO JOIN THIS ROOM.');
     });
   };
-  const inviteCodeParam = (() => {
-    try {
-      const val = new URLSearchParams(location.search).get('code');
-      return val ? String(val).trim() : '';
-    } catch {
-      return '';
-    }
-  })();
-  let inviteCodeHandled = false;
-  function tryAutoJoinInviteCode(regionInstance) {
-    if (!inviteCodeParam || inviteCodeHandled || !regionInstance || !regionInstance.MainMenu) return;
-    const menu = regionInstance.MainMenu;
-    if (!menu.SmartFoxServer || typeof menu.SmartFoxServer.TryJoinRoom !== 'function') return;
-    let matched = null;
-    for (const entry of publicRooms.values()) {
-      const r = entry && entry.room;
-      if (!r) continue;
-      if (String(r.roomId) === inviteCodeParam || String(r.code || '') === inviteCodeParam) {
-        matched = r;
-        break;
-      }
-    }
-    if (!matched) return;
-    inviteCodeHandled = true;
-    const numericId = Number(matched.roomId);
-    const title = (matched.hostName + ' · ' + matched.name).slice(0, 40);
-    const fullName = [title, '', matched.mode, matched.preview, matched.roomId, matched.mapId, matched.hostName,
-      'false', 'true', 'false', 'false'].join('|');
-    menu.OpenStatus('JOINING ROOM..');
-    menu.SetInputs('absolute');
-    menu.SmartFoxServer.TryJoinRoom({
-      id: numericId,
-      _id: numericId,
-      name: fullName,
-      _name: fullName,
-      isGame: true,
-      _isGame: true,
-      isPasswordProtected: false,
-      ip: 'nostr',
-      servercountry: 'EU'
-    });
-  }
-  const syncApiRoomsOrig = __co2SyncApiRooms;
-  __co2SyncApiRooms = function (region) {
-    syncApiRoomsOrig(region);
-    if (inviteCodeParam && !inviteCodeHandled) {
-      setTimeout(() => tryAutoJoinInviteCode(region), 250);
-    }
-  };
-  const renderPublicRoomsOrig = renderPublicRooms;
-  renderPublicRooms = function (region) {
-    const res = renderPublicRoomsOrig(region);
-    tryAutoJoinInviteCode(region);
-    return res;
-  };
-  const initMenuForInvite = MainMenu.prototype.initialize;
-  MainMenu.prototype.initialize = function (...args) {
-    const res = initMenuForInvite.apply(this, args);
-    if (inviteCodeParam && !inviteCodeHandled && this.Region) {
-      __co2SyncApiRooms(this.Region);
-    }
-    return res;
-  };
-
   const loadGuest = Account.prototype.LoadGuestInfo;
   Account.prototype.LoadGuestInfo = function () {
     loadGuest.call(this);
@@ -49861,8 +49372,7 @@ MainMenu.prototype.ExecuteJoinFriendRoom = function (arg) {
     return button;
   }
   function show(menu, title) {
-    return;
-    if (menu.DisableButtons || true) return;
+    if (menu.DisableButtons || document.getElementById('community-dialog')) return;
     menu.entity.sound.play('Button');
     const dialog = text('dialog');
     dialog.id = 'community-dialog';
@@ -50106,8 +49616,6 @@ MainMenu.prototype.ExecuteJoinFriendRoom = function (arg) {
   }
 
   function welcome(menu) {
-    document.getElementById("community-dialog")?.remove();
-    return;
     const remaining = readWelcomeNextAt() - Date.now();
     if (remaining > 0) {
       scheduleWelcome(menu,remaining);
@@ -50147,11 +49655,11 @@ MainMenu.prototype.ExecuteJoinFriendRoom = function (arg) {
       const root = menu.MainMenuRoot;
       const inMenu = Boolean(root &&
         (typeof root.enabledInHierarchy === 'boolean' ? root.enabledInHierarchy : root.enabled));
-      if (!inMenu || menu.DisableButtons || true) {
+      if (!inMenu || menu.DisableButtons || document.getElementById('community-dialog')) {
         scheduleWelcome(menu,1000);
         return;
       }
-      // welcome disabled on startup
+      welcome(menu);
     },delay);
   }
 
@@ -50401,7 +49909,7 @@ MainMenu.prototype.ExecuteJoinFriendRoom = function (arg) {
   function installCredit(menu) {
     let credit = document.getElementById('community-credit');
     if (!credit) {
-      credit = text('div','revived by Ghost_Wave :)','community-credit');
+      credit = text('div','revived by deaddev ;)','community-credit');
       credit.id = 'community-credit';
       credit.setAttribute('aria-hidden','true');
       document.body.append(credit);

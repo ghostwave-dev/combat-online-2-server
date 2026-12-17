@@ -3,30 +3,13 @@
  const requestedRole=params.get('role')
  const suppliedKey=new URLSearchParams(location.hash.slice(1)).get('group')
  const guest=requestedRole==='guest'
-const keepGuestMenu=()=>{
- const baseHref=typeof location!=='undefined'&&typeof location.href==='string'&&location.href?location.href:((typeof location!=='undefined'&&location.origin)?location.origin+'/versions/v1.985c/':'http://localhost/versions/v1.985c/')
- const url=new URL(baseHref)
- url.searchParams.set('role','guest')
- url.searchParams.delete('room')
- const android=params.get('android')
- if(android)url.searchParams.set('android',android)
- url.hash=''
- try{window.communityP2PRoomId=null}catch{}
- if(typeof history!=='undefined'&&typeof history.replaceState==='function'){
-  history.replaceState(null,'',url.pathname+url.search)
+ if(guest)window.returnToP2PHostMenu=()=>{
+  const url=new URL('/versions/v1.985c/',location.origin)
+  url.searchParams.set('role','host')
+  const android=params.get('android')
+  if(android)url.searchParams.set('android',android)
+  location.replace(url.href)
  }
-};
-if(guest)window.returnToP2PHostMenu=()=>{
- const baseOrigin=typeof location!=='undefined'&&location.origin?location.origin:'https://example.test'
- const url=new URL('/versions/v1.985c/',baseOrigin)
- url.searchParams.set('role','host')
- const android=params.get('android')
- if(android)url.searchParams.set('android',android)
- try{window.communityP2PRoomId=null}catch{}
- if(typeof location!=='undefined'&&typeof location.replace==='function'){
-  location.replace(url.toString())
- }
-}
  if(guest&&!/^[A-F0-9]{32}$/i.test(suppliedKey||'')){
   window.joinPublicP2PRoom=async()=>{throw new Error('Open the host lobby to join public rooms')}
   window.returnToP2PHostMenu()
@@ -55,24 +38,7 @@ if(guest)window.returnToP2PHostMenu=()=>{
    catch(error){console.warn('Could not persist the room ban identity',error.message)}
   }
  }
- try{
-const curRoom=params.get('room');
-const curGroup=/^[A-F0-9]{32}$/i.test(suppliedKey||'')?suppliedKey:'';
-if(guest&&/^[1-9]\d{0,11}$/.test(curRoom||''))sessionStorage.setItem('co2_p2p_room',curRoom);
-if(guest&&curGroup)sessionStorage.setItem('co2_p2p_group',curGroup);
-if(guest&&!curRoom){
-const savedRoom=sessionStorage.getItem('co2_p2p_room');
-if(/^[1-9]\d{0,11}$/.test(savedRoom||'')){
-params.set('role','guest');
-params.set('room',savedRoom);
-const nextUrl=location.pathname+'?'+params.toString()+(curGroup?'#group='+curGroup:location.hash);
-if(typeof history!=='undefined'&&typeof history.replaceState==='function'){
- history.replaceState(null,'',nextUrl);
-}
-}
-}
-}catch{}
-const autoRoom=params.get('room')||(()=>{try{return sessionStorage.getItem('co2_p2p_room')||''}catch{return ''}})()
+ const autoRoom=params.get('room')
  if(guest&&/^[1-9]\d{0,11}$/.test(autoRoom||''))window.communityP2PRoomId=autoRoom
  const links=new Map(),pendingJoins=new Map()
  const fragmentSize=4000,maxRelayPacket=4*1024*1024,maxRelayQueue=8*1024*1024
@@ -250,7 +216,6 @@ const autoRoom=params.get('room')||(()=>{try{return sessionStorage.getItem('co2_
    url.searchParams.set('role','guest')
    url.searchParams.set('room',room.roomId)
    url.hash='group='+group
-   try{window.communityP2PRoomId=String(room.roomId)}catch{}
    location.assign(url.href)
   }finally{
    connection?.close()
@@ -296,7 +261,6 @@ const autoRoom=params.get('room')||(()=>{try{return sessionStorage.getItem('co2_
    channel.close()
   }finally{channel.flushing=false}
  }
- window.isP2PChannelReady=()=>!host&&links.get(0)?.channel?.readyState==='open'
  function sendChannel(channel,raw){
   if(channel?.readyState!=='open'||typeof raw!=='string')return
   const frames=splitPacket(raw)
@@ -406,12 +370,7 @@ const autoRoom=params.get('room')||(()=>{try{return sessionStorage.getItem('co2_
   clearChannel(link)
   link.pc.close()
   if(host)worker.postMessage({id,raw:'close'})
-  else{
-   clearChannel(link)
-   try{signal?.close()}catch{}
-   try{if(guest){window.returnToP2PHostMenu=keepGuestMenu;keepGuestMenu()}
-  window.dispatchEvent(new CustomEvent('co:p2p-host-left',{detail:{roomId:window.communityP2PRoomId||''}}))}catch{}
-  }
+  else stop()
  }
  function attach(id,link,channel){
   link.channel=channel
