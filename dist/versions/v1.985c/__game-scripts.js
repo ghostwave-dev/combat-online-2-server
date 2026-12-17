@@ -48676,7 +48676,7 @@ window.COMMUNITY_ORIGIN = "";
           return;
         }
         this.communityP2PJoinTimer = null;
-        try { this.OpenStatus("JOINING ROOM..."); } catch (_){}
+        try { this.OpenStatus("JOINING ROOM..."); } catch (_){} try { clearTimeout(this._pkJoinStatusTimer); this._pkJoinStatusTimer = setTimeout(() => { try { this.CloseStatus && this.CloseStatus(); } catch (_) {} }, 6000); } catch (_){}
         if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { window._communityConnection.send({t:'hello', name:''}); } window._communityConnection.send({t:'join', id:numId}); } else if (typeof window.PeerSocket === 'function') { const ps = new window.PeerSocket(); ps._fb?.(); ps.send(JSON.stringify({t:'hello', name:''})); ps.send(JSON.stringify({t:'join', id:numId})); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
       };
       this.communityP2PJoinTimer = setTimeout(tick, 0);
@@ -48714,7 +48714,7 @@ window.COMMUNITY_ORIGIN = "";
             return;
           }
           this.communityP2PJoinTimer = null;
-          try { this.OpenStatus("JOINING ROOM..."); } catch (_){}
+          try { this.OpenStatus("JOINING ROOM..."); } catch (_){} try { clearTimeout(this._pkJoinStatusTimer); this._pkJoinStatusTimer = setTimeout(() => { try { this.CloseStatus && this.CloseStatus(); } catch (_) {} }, 6000); } catch (_){}
           if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { window._communityConnection.send({t:'hello', name:''}); } window._communityConnection.send({t:'join', id:numId}); } else if (typeof window.PeerSocket === 'function') { const ps = new window.PeerSocket(); ps._fb?.(); ps.send(JSON.stringify({t:'hello', name:''})); ps.send(JSON.stringify({t:'join', id:numId})); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
         };
         this.communityP2PJoinTimer = setTimeout(tick, 0);
