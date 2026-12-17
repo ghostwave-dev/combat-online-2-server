@@ -11060,7 +11060,7 @@ GunBehaviour.prototype.MachineGunFire = function (_argument1006) {
       (true === this.reshoot || true === this.FirstPersonMovement.running || true === this.Reloading || -1 !== this.Readytimer || true === this.FirstPersonMovement.crawling || this.FirstPersonMovement.onladder) && (this.Shooting = false);
       var _FireRate = this.FireRate;
       if (true === this.aiming && (_FireRate = 1.15 * this.FireRate), true === this.Shooting) {
-        if (true === this.WeaponManager.disableNextShoot && false === IsMobile) return this.WeaponManager.disableNextShoot = false, void this.ReEnableCanShoot();
+        if (true === this.WeaponManager.disableNextShoot && false === IsMobile) this.WeaponManager.disableNextShoot = false;
         this.NextShootAllowedAt < 0 && (this.NextShootAllowedAt = _FireRate, this.LoadedBullets <= 0 && this.BulletInventory <= 0 ? (this.entity.sound.play("NoAmmo"), this.Shooting = false) : this.Shooting && (this.WeaponManager.DoRecoil(this.recoilForce, this.recoilForce2), this.SmartFoxServer.SendFireRateShot(this.entity.name), this.RaycastBullet(1000), this.LoadedBullets -= 1, this.MuzzleFlash(), this.GameManager.PlayWeaponFireSound(this.entity.name)));
       }
     }
@@ -11092,7 +11092,7 @@ GunBehaviour.prototype.SingleFire = function (_argument1008) {
           this.firepressed = false;
         } else {
           if (this.NextShootAllowedAt < 0 && (false === this.firepressed || true === IsMobile)) {
-            if (true === this.WeaponManager.disableNextShoot && false === IsMobile) return this.WeaponManager.disableNextShoot = false, void this.ReEnableCanShoot();
+            if (true === this.WeaponManager.disableNextShoot && false === IsMobile) this.WeaponManager.disableNextShoot = false;
             if (this.NextShootAllowedAt = this.FireRate, this.LoadedBullets <= 0 && this.BulletInventory <= 0) {
               this.entity.sound.play("NoAmmo");
               this.Shooting = false;
