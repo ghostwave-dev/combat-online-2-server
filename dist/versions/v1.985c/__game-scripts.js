@@ -50037,7 +50037,7 @@ const bindP2P = (m) => {
         return;
       }
       m.communityP2PJoinTimer = null;
-      try { m.OpenStatus("JOINING ROOM..."); } catch (_) {}
+      try { m.CloseStatus && m.CloseStatus(); } catch (_) {}
       if (m.SmartFoxServer && typeof m.SmartFoxServer.TryJoinRoom === "function") {
         m.SmartFoxServer.TryJoinRoom({ _id: numId, id: numId, ip: "community", isPasswordProtected: false });
       }
