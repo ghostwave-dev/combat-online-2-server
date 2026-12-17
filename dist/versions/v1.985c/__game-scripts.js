@@ -48429,8 +48429,27 @@ window.COMMUNITY_ORIGIN = "";
           }
           return;
         }
-        case 'pong':
-          return this.emit(E.PING_PONG, {lagValue:(performance.now() - packet.time) / 2});
+        case 'pong': {
+      const rawLag = Number.isFinite(packet.time) ? Math.max(0, (performance.now() - packet.time) / 2) : 0;
+      const pingVal = Math.min(999, Math.max(1, Math.ceil(rawLag)));
+      const me = session?.mySelf || this.mySelf;
+      if (me) {
+        if (typeof me.setVariable === 'function') me.setVariable('Ping', pingVal);
+        else if (me.vars && typeof me.vars === 'object') me.vars.Ping = pingVal;
+      }
+      const game = this.listeners.get(E.ROOM_JOIN)?.context;
+      if (Array.isArray(game?.PlayerListUI_temp) && me) {
+        for (const row of game.PlayerListUI_temp) {
+          if (row && row.children && row.children[6] && row.children[6].element) {
+            const nameText = row.children[2]?.element?.text;
+            if (!me.name || nameText === me.name) {
+              row.children[6].element.text = String(pingVal);
+            }
+          }
+        }
+      }
+      return this.emit(E.PING_PONG, {lagValue:rawLag});
+    }
       }
       if (!room) return;
       if (packet.t === 'room-state') {
