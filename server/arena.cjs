@@ -224,7 +224,7 @@ class Room {
     const weapon = peer.user.vars.CurrentWeapon;
     const rule = rules[weapon];
     if (!rule || !Number.isFinite(rule.interval) || rule.interval <= 0) return true;
-    const minimumInterval = Math.max(35, Math.floor(rule.interval * 0.75));
+    const minimumInterval = Math.max(25, Math.floor(rule.interval * 0.55));
     const previousShot = peer.fireTimes.get(weapon);
     if (previousShot !== undefined && now - previousShot < minimumInterval) {
       this.reportViolation(peer, 'fire-rate', now);
@@ -247,7 +247,7 @@ class Room {
     if (Math.hypot(position[0] - previous[0], position[2] - previous[2], verticalDelta) < 0.2) return;
     if (!peer.flight) peer.flight = {startedAt:now, startY:previous[1], peakY:position[1]};
     peer.flight.peakY = Math.max(peer.flight.peakY, position[1]);
-    if (now - peer.flight.startedAt >= 4000 && peer.flight.peakY - peer.flight.startY >= 8) {
+    if (now - peer.flight.startedAt >= 7000 && peer.flight.peakY - peer.flight.startY >= 16) {
       this.reportViolation(peer, 'flying', now);
       peer.flight = null;
     }
