@@ -19720,7 +19720,7 @@ ThirdPerson.prototype.ReInit = function () {
   this.CamAngleY = 0;
 };
 ThirdPerson.prototype.update = function (_argument1842) {
-  if (true !== this.FirstPersonMovement.dying) {
+  if (true !== (this.FirstPersonMovement && this.FirstPersonMovement.dying)) {
     if (false === this.FirstPersonMovement.crawling) {
       let _value2039 = (this.FirstPersonMovement.eulers.y % 360 + 360) % 360 - this.baseMouseRotY;
       _value2039 > 180 ? _value2039 -= 360 : _value2039 < -180 && (_value2039 += 360);
