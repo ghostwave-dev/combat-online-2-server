@@ -48904,7 +48904,7 @@ window.COMMUNITY_ORIGIN = "";
         if (event.value && event.value.closed) publicRooms.delete(key);
         else {
           const room = parsePublicRoom(event);
-          if (room) publicRooms.set(key, {createdAt:event.createdAt, expiresAt:event.expiresAt, room});
+          if (room) { const ttlExpiresAt = Math.min(event.expiresAt || (Date.now() + 45000), Date.now() + 45000); publicRooms.set(key, {createdAt:event.createdAt, expiresAt:ttlExpiresAt, room}); }
           else return;
         }
         renderPublicRooms(region);
