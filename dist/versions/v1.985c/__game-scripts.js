@@ -20841,7 +20841,7 @@ SmartFoxServer.prototype.__co2OwnConnPing = function () {
       if (!Number.isFinite(rawMs) || rawMs < 1) rawMs = 12;
       if (rawMs > 999) rawMs = 999;
       samples.push(rawMs);
-      if (samples.length > 3) samples.shift();
+      if (samples.length > 6) samples.shift();
       const pingMs = Math.min(999, Math.max(1, Math.round(samples.reduce((a, b) => a + b, 0) / samples.length)));
       if (self && self.sfs && typeof SFS2X !== 'undefined' && self.sfs.send && self.sfs.mySelf) {
         self.sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", pingMs)]));
@@ -20874,7 +20874,7 @@ SmartFoxServer.prototype.__co2OwnConnPing = function () {
         }
       }
     } catch (_) {}
-  }, 2000);
+  }, 5000);
 };
 
 SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argument1930) {
