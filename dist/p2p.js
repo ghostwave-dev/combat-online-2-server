@@ -73,6 +73,7 @@
    protected:protectedFlag==='1'
   }
  }
+ if(typeof window!=="undefined"){window.addEventListener("pagehide",closePublishedRoom);window.addEventListener("beforeunload",closePublishedRoom)}
  function closePublishedRoom(){
   if(publishTimer){clearInterval(publishTimer);publishTimer=null}
   for(const reservation of pendingJoins.values())clearTimeout(reservation.timer)
@@ -95,7 +96,7 @@
     mapId:room.mapId,preview:room.preview,players:room.players,
     capacity:room.capacity,protected:false,
     hostName:window.communityAccountName||localStorage.getItem('communityName')||'Host',
-    signalPubkey:directorySignal.pubkey,hostEcdhPublicKey
+    signalPubkey:directorySignal.pubkey,hostEcdhPublicKey,updatedAt:Date.now()
    })
   }catch(error){console.warn('Could not publish Nostr room',error.message)}
  }
