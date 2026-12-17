@@ -49615,53 +49615,9 @@ window.COMMUNITY_ORIGIN = "";
     ui.body.append(list,action('Got it',() => ui.dialog.close()));
   }
 
-  function welcome(menu) {
-    const remaining = readWelcomeNextAt() - Date.now();
-    if (remaining > 0) {
-      scheduleWelcome(menu,remaining);
-      return;
-    }
-    const ui = show(menu,'Welcome to Combat Online 2 revive');
-    if (!ui) {
-      scheduleWelcome(menu,1000);
-      return;
-    }
-    saveWelcomeNextAt(Date.now() + welcomeInterval);
-    ui.dialog.addEventListener('close',() => {
-      saveWelcomeNextAt(Date.now() + welcomeInterval);
-      scheduleWelcome(menu,welcomeInterval);
-    },{once:true});
-    const message = text('p',
-      "Thanks for playing! This is a revival of the original Combat Online 2. If you find any bugs, we'd really appreciate it if you reported them in our Discord server. You will also find the latest news, updates and suggest changes or ideas there. Enjoy the game!",
-      'co-hint');
-    const link = text('a','Report bugs on Discord','co-discord-link');
-    link.href = 'https://discord.gg/4dBwAYFmQ';
-    link.target = '_blank';
-    
-    link.rel = 'noopener noreferrer';
-    const linkLine = text('p');
-    linkLine.append(link);
-    ui.body.append(message,linkLine,action('Close',() => ui.dialog.close()));
-  }
+  function welcome() {}
 
-  function scheduleWelcome(menu,delay) {
-    clearTimeout(welcomeTimer);
-    welcomeTimer = setTimeout(() => {
-      const remaining = readWelcomeNextAt() - Date.now();
-      if (remaining > 0) {
-        scheduleWelcome(menu,remaining);
-        return;
-      }
-      const root = menu.MainMenuRoot;
-      const inMenu = Boolean(root &&
-        (typeof root.enabledInHierarchy === 'boolean' ? root.enabledInHierarchy : root.enabled));
-      if (!inMenu || menu.DisableButtons || document.getElementById('community-dialog')) {
-        scheduleWelcome(menu,1000);
-        return;
-      }
-      welcome(menu);
-    },delay);
-  }
+  function scheduleWelcome() {}
 
   function readWelcomeNextAt() {
     let nextAt = 0;
