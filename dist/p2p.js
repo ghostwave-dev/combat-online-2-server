@@ -217,7 +217,7 @@
    url.searchParams.set('room',room.roomId)
    window.communityP2PRoomId=String(room.roomId)
    url.hash='group='+group
-   if(location.pathname.startsWith('/versions/v1.985c/')){history.replaceState(null,'',url.pathname+url.search+url.hash);window.communityP2PRoomId=String(room.roomId);const menu=window._communityActiveMainMenu||(()=>{const w=(n)=>!n?null:(n.script?.mainMenu||(n.children||[]).map(w).find(Boolean));return w(window.pc?.app?.root)})();console.log('[P2P no-reload join]',{roomId:String(room.roomId),hasMenu:!!menu,hasJoin:typeof menu?._p2pJoinRoom});menu?._p2pJoinRoom?.(String(room.roomId))}else{location.assign(url.href)}
+ if(location.pathname.startsWith('/versions/v1.985c/')){location.replace(url.href)}else{location.assign(url.href)}
   }finally{
    try{connection?.close()}catch{}
   }
