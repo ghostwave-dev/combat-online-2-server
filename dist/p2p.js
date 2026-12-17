@@ -189,7 +189,7 @@
   try{
    const response=await new Promise((resolve,reject)=>{
     let sent=false,settled=false
-    const timer=setTimeout(()=>finish(new Error('This room could not be reached')),27000)
+    const timer=setTimeout(()=>finish(new Error('This room could not be reached')),8000)
     function finish(error,value){
      if(settled)return
      settled=true
