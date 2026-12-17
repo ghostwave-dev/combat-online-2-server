@@ -5296,7 +5296,7 @@ MainMenu.prototype.CheckEventButton = function (_argument430, _argument431) {
 };
 MainMenu.prototype.JoinRoomFromButton = function (_argument432, _argument433) { try { const _u = new URL(window.location.href); const _rid = (_argument432 && (_argument432._id || _argument432.id)) || ""; const _rcode = (_argument432 && (_argument432._code || _argument432.code)) || ""; if (_rid || _rcode) { if (_rid) _u.searchParams.set("id", String(_rid)); if (_rcode) _u.searchParams.set("code", String(_rcode)); if (window.location.href !== _u.toString()) { this.CloseStatus && this.CloseStatus(); window.location.assign(_u.toString()); return; } } } catch (_) {}
   if (this.JoinRoomCurrentPassword = _argument433[1], this.JoinRoomCurrentPassword) return this.JoinRoomCallback = null, this.JoinRoomCallback = function () {
-    this.OpenStatus("JOINING ROOM..");
+    this.CloseStatus && this.CloseStatus();
     this.SmartFoxServer.TryJoinRoom(_argument432);
     this.SetInteractable(this.RoomInfoWindowJoinBtn.element, false);
     setTimeout(function () {
@@ -5306,7 +5306,7 @@ MainMenu.prototype.JoinRoomFromButton = function (_argument432, _argument433) { 
   this.JoinRoom2Callback = null;
   this.JoinRoom2Callback = function () {
     this.SmartFoxServer.TryJoinRoom(_argument432);
-    this.OpenStatus("JOINING ROOM..");
+    this.CloseStatus && this.CloseStatus();
     this.RoomInfoWindow.enabled = false;
     this.SetInputs("absolute");
     this.SetInteractable(this.RoomInfoWindowJoinBtn.element, false);
@@ -9713,7 +9713,7 @@ Region.prototype.FindSpecialRoom = function () {
 };
 Region.prototype.StartQuickPlay = function () {
   // Se decide al llegar al servidor. El listado puede llevar minutos abierto.
-  this.MainMenu.OpenStatus("JOINING ROOM..");
+  this.MainMenu.CloseStatus && this.MainMenu.CloseStatus();
   this.SmartFoxServer.ConnectMode = "QuickPlay";
   this.SmartFoxServer.Connect("community");
 };
@@ -48676,7 +48676,7 @@ window.COMMUNITY_ORIGIN = "";
           return;
         }
         this.communityP2PJoinTimer = null;
-        try { this.OpenStatus("JOINING ROOM..."); } catch (_){} try { clearTimeout(this._pkJoinStatusTimer); this._pkJoinStatusTimer = setTimeout(() => { try { this.CloseStatus && this.CloseStatus(); } catch (_) {} }, 6000); } catch (_){}
+        try { this.CloseStatus && this.CloseStatus(); } catch (_){} try { clearTimeout(this._pkJoinStatusTimer); this._pkJoinStatusTimer = setTimeout(() => { try { this.CloseStatus && this.CloseStatus(); } catch (_) {} }, 6000); } catch (_){}
         if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { window._communityConnection.send({t:'hello', name:''}); } window._communityConnection.send({t:'join', id:numId}); } else if (typeof window.PeerSocket === 'function') { const ps = new window.PeerSocket(); ps._fb?.(); ps.send(JSON.stringify({t:'hello', name:''})); ps.send(JSON.stringify({t:'join', id:numId})); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
       };
       this.communityP2PJoinTimer = setTimeout(tick, 0);
@@ -48714,7 +48714,7 @@ window.COMMUNITY_ORIGIN = "";
             return;
           }
           this.communityP2PJoinTimer = null;
-          try { this.OpenStatus("JOINING ROOM..."); } catch (_){} try { clearTimeout(this._pkJoinStatusTimer); this._pkJoinStatusTimer = setTimeout(() => { try { this.CloseStatus && this.CloseStatus(); } catch (_) {} }, 6000); } catch (_){}
+          try { this.CloseStatus && this.CloseStatus(); } catch (_){} try { clearTimeout(this._pkJoinStatusTimer); this._pkJoinStatusTimer = setTimeout(() => { try { this.CloseStatus && this.CloseStatus(); } catch (_) {} }, 6000); } catch (_){}
           if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { window._communityConnection.send({t:'hello', name:''}); } window._communityConnection.send({t:'join', id:numId}); } else if (typeof window.PeerSocket === 'function') { const ps = new window.PeerSocket(); ps._fb?.(); ps.send(JSON.stringify({t:'hello', name:''})); ps.send(JSON.stringify({t:'join', id:numId})); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
         };
         this.communityP2PJoinTimer = setTimeout(tick, 0);
