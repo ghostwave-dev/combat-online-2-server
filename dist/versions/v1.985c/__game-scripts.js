@@ -5294,7 +5294,7 @@ MainMenu.prototype.OpenCreateRoomWindow = function (_argument419, _argument420, 
 MainMenu.prototype.CheckEventButton = function (_argument430, _argument431) {
   IsMobile || this.CreateEvent("CHECK", _argument430, _argument431);
 };
-MainMenu.prototype.JoinRoomFromButton = function (_argument432, _argument433) {
+MainMenu.prototype.JoinRoomFromButton = function (_argument432, _argument433) { try { const _u = new URL(window.location.href); const _rid = (_argument432 && (_argument432._id || _argument432.id)) || ""; const _rcode = (_argument432 && (_argument432._code || _argument432.code)) || ""; if (_rid || _rcode) { if (_rid) _u.searchParams.set("id", String(_rid)); if (_rcode) _u.searchParams.set("code", String(_rcode)); if (window.location.href !== _u.toString()) { this.CloseStatus && this.CloseStatus(); window.location.assign(_u.toString()); return; } } } catch (_) {}
   if (this.JoinRoomCurrentPassword = _argument433[1], this.JoinRoomCurrentPassword) return this.JoinRoomCallback = null, this.JoinRoomCallback = function () {
     this.OpenStatus("JOINING ROOM..");
     this.SmartFoxServer.TryJoinRoom(_argument432);
@@ -22732,7 +22732,7 @@ SmartFoxServer.prototype.SendParkourEnd = function () {
     _value2530 = parseInt(_value2529[5]),
     _value2531 = parseInt(this.ParkourTime);
   this.PreParkour(_name24, _user_password19, _value2530, _value2531);
-  const _pkMsg = "[color=\"#38BDF8\"]" + (_name24 || "Player") + "[/color][color=\"#FFFFFF\"] completed the parkour in [/color][color=\"#FFE357\"]" + _value2531 + "s[/color]"; try { this.AddChatMessage ? this.AddChatMessage(_pkMsg) : (this.onPublicMessage && this.onPublicMessage({ getMessage: () => _pkMsg, getSender: () => ({ name: _name24 || "Server" }) })); } catch {} try { const _pkBoard = this.GameController && (this.GameController.ParkourRecords || this.GameController.AllParkourRecords); const _pkTxt = _pkBoard && (_pkBoard.element || (_pkBoard.findByName && _pkBoard.findByName("Text")?.element)); if (_pkTxt) _pkTxt.text = _pkMsg; } catch {} this.ParkourTime = 0;
+  const _fmtPkTime = (sec) => { const n = Math.max(0, parseInt(sec, 10) || 0); const h = Math.floor(n / 3600); const m = Math.floor((n % 3600) / 60); const rem = n % 60; const mm = String(m).padStart(2, "0"); const ss = String(rem).padStart(2, "0"); return h > 0 ? (h + ":" + mm + ":" + ss) : (mm + ":" + ss); }; const _pkMsg = "[color=\"#38BDF8\"]" + (_name24 || "Player") + "[/color][color=\"#FFFFFF\"] completed the parkour in [/color][color=\"#FFE357\"]" + _fmtPkTime(_value2531) + "[/color]"; try { this.AddChatMessage ? this.AddChatMessage(_pkMsg) : (this.onPublicMessage && this.onPublicMessage({ getMessage: () => _pkMsg, getSender: () => ({ name: _name24 || "Server" }) })); } catch {} try { const _pkBoard = this.GameController && (this.GameController.ParkourRecords || this.GameController.AllParkourRecords); const _pkTxt = _pkBoard && (_pkBoard.element || (_pkBoard.findByName && _pkBoard.findByName("Text")?.element)); if (_pkTxt) _pkTxt.text = _pkMsg; } catch {} this.ParkourTime = 0;
     try { this.GameManager.RemoveCheckpoint(); if (this.GameManager.player && this.GameManager.player.script && this.GameManager.player.script.firstPersonMovement) { this.GameManager.player.script.firstPersonMovement.AfkTime = 1; } this.SpawnPlayer(); } catch {}
 };
 SmartFoxServer.prototype.PreParkour = function (_argument2145, _argument2146, _argument2147, _argument2148) {
