@@ -20853,7 +20853,12 @@ SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argum
   _argument1929.containsVariable("Deaths") && (_value2163 = _argument1929.getVariable("Deaths").value);
   _value2156.element.text = _value2163;
   var _value2164 = 0;
-  _argument1929.containsVariable("Ping") && "int" === _argument1929.getVariable("Ping").type && (_value2164 = _argument1929.getVariable("Ping").value) >= 999 && (_value2164 = 999);
+  const _pingVar = _argument1929.containsVariable && _argument1929.containsVariable("Ping") ? _argument1929.getVariable("Ping") : null;
+  const _pingRaw = _pingVar ? _pingVar.value : (_argument1929.vars && (typeof _argument1929.vars.get === "function" ? _argument1929.vars.get("Ping") : _argument1929.vars.Ping));
+  const _pingNum = typeof _pingRaw === "object" && _pingRaw !== null ? _pingRaw.value : _pingRaw;
+  if (Number.isFinite(Number(_pingNum)) && Number(_pingNum) > 0) {
+    _value2164 = Math.min(999, Math.ceil(Number(_pingNum)));
+  }
   _value2157.element.text = _value2164;
   _value2151.button.on("click", function () {
     if (true === this.Menu.script.mainMenu.DisableButtons) return;
