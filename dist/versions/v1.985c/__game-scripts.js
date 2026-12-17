@@ -21638,7 +21638,7 @@ SmartFoxServer.prototype.GetHealth = function () {
   }
 };
 SmartFoxServer.prototype.TryCreateRoom = function (_argument1989, _argument1990, _argument1991, _argument1992, _argument1993, _argument1994, _argument1995, _argument1996, _argument1997) {
-  this.ConnectMode = "CreateRoom";
+  try { if (window.communityP2PJoinTimer) { clearTimeout(window.communityP2PJoinTimer); window.communityP2PJoinTimer = null; } const _u = new URL(window.location.href); if (_u.searchParams.has("room")) { _u.searchParams.delete("room"); history.replaceState(null, "", _u.toString()); } } catch (_) {} this.ConnectMode = "CreateRoom";
   this.Preview = _argument1989;
   this.GameMode = _argument1990;
   this.MapSettings = _argument1991;
