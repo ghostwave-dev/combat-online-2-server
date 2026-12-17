@@ -48434,17 +48434,21 @@ window.COMMUNITY_ORIGIN = "";
       const pingVal = Math.min(999, Math.max(1, Math.ceil(rawLag)));
       const me = session?.mySelf || this.mySelf;
       if (me) {
-        if (typeof me.setVariable === 'function') me.setVariable('Ping', pingVal);
-        else if (me.vars && typeof me.vars === 'object') me.vars.Ping = pingVal;
+        if (typeof me.setVariable === 'function') {
+          me.setVariable('Ping', pingVal);
+        } else if (me.vars && typeof me.vars.set === 'function') {
+          me.vars.set('Ping', { type: 'int', value: pingVal });
+        } else if (me.vars && typeof me.vars === 'object') {
+          me.vars.Ping = { type: 'int', value: pingVal };
+        }
       }
       const game = this.listeners.get(E.ROOM_JOIN)?.context;
       if (Array.isArray(game?.PlayerListUI_temp) && me) {
         for (const row of game.PlayerListUI_temp) {
-          if (row && row.children && row.children[6] && row.children[6].element) {
-            const nameText = row.children[2]?.element?.text;
-            if (!me.name || nameText === me.name) {
-              row.children[6].element.text = String(pingVal);
-            }
+          const pingCell = row?.children?.[8];
+          const nameText = row?.children?.[5]?.element?.text;
+          if (pingCell?.element && (!me.name || !nameText || nameText === me.name)) {
+            pingCell.element.text = String(pingVal);
           }
         }
       }
