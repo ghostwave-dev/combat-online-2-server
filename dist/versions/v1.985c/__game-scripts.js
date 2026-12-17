@@ -48408,6 +48408,7 @@ window.COMMUNITY_ORIGIN = "";
     }
     getRoomById(id) { return this.rooms.find(room => room.id === id); }
     connect() {
+      window._communityConnection = this;
       const url = new URL('/play', window.COMMUNITY_ORIGIN || location.origin);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       const socket = this.socket = window.communityP2PConnect && window.PeerSocket ? new window.PeerSocket() : new WebSocket(url);
@@ -48693,7 +48694,7 @@ window.COMMUNITY_ORIGIN = "";
           }
           this.communityP2PJoinTimer = null;
           try { this.OpenStatus("JOINING ROOM..."); } catch (_){}
-          this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false});
+          if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { window._communityConnection.send({t:'hello', name:''}); } window._communityConnection.send({t:'join', id:numId}); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
         };
         this.communityP2PJoinTimer = setTimeout(tick, 0);
       };
