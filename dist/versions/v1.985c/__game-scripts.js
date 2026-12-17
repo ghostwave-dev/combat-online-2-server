@@ -50039,13 +50039,13 @@ const bindP2P = (m) => {
       m.communityP2PJoinTimer = null;
       try { m.CloseStatus && m.CloseStatus(); } catch (_) {}
       if (m.SmartFoxServer && typeof m.SmartFoxServer.TryJoinRoom === "function") {
-        m.SmartFoxServer.TryJoinRoom({ _id: numId, id: numId, ip: "community", isPasswordProtected: false });
+        if (window._communityConnection && typeof window._communityConnection.send === "function") { if (!window._communityConnection.mySelf) { window._communityConnection.send({ t: "hello", name: (m.Account && m.Account.username) || "Guest" }); } window._communityConnection.send({ t: "join", id: numId }); } else if (m.SmartFoxServer && typeof m.SmartFoxServer.TryJoinRoom === "function") { m.SmartFoxServer.TryJoinRoom({ _id: numId, id: numId, ip: "community", isPasswordProtected: false }); }
       }
     };
     m.communityP2PJoinTimer = setTimeout(tick, 0);
   };
 };
-bindP2P(menu);
+bindP2P(menu); try { const _autoR = (typeof getURLParam === "function" && (getURLParam("room") || getURLParam("id"))) || ""; if (_autoR && typeof menu._p2pJoinRoom === "function") { menu._p2pJoinRoom(_autoR); } } catch (_) {}
 const walkRoot = (n) => { if (!n) return; if (n.script?.mainMenu) bindP2P(n.script.mainMenu); (n.children || []).forEach(walkRoot); };
 walkRoot(window.pc?.app?.root);
     // La ventana de cuenta es la original: login, registro y perfil del juego.
