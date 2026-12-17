@@ -48678,7 +48678,15 @@ window.COMMUNITY_ORIGIN = "";
       }
       this.communityP2PJoinTimer = null;
       const id = Number(roomId);
-      this.SmartFoxServer.TryJoinRoom({_id:id, id, ip:'community', isPasswordProtected:false});
+      window._communityActiveMainMenu = this;
+      const doJoin = (roomIdVal) => {
+        const numId = Number(roomIdVal);
+        if (!numId) return;
+        if (this.OpenStatus) try { this.OpenStatus("JOINING ROOM..."); } catch (_){}
+        this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false});
+      };
+      this._p2pJoinRoom = doJoin;
+      doJoin(id);
     };
     this.communityP2PJoinTimer = setTimeout(joinRoom, 0);
     return result;
