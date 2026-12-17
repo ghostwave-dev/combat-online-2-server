@@ -215,8 +215,9 @@
    const url=new URL('/versions/v1.985c/',location.origin)
    url.searchParams.set('role','guest')
    url.searchParams.set('room',room.roomId)
+   window.communityP2PRoomId=String(room.roomId)
    url.hash='group='+group
-   location.assign(url.href)
+   if(location.pathname.startsWith('/versions/v1.985c/')){history.replaceState(null,'',url.pathname+url.search+url.hash)}else{location.assign(url.href)}
   }finally{
    connection?.close()
   }
@@ -341,7 +342,7 @@
   links.clear()
   worker?.terminate()
  }
- window.PeerSocket=class{constructor(){current?.close(true);current=this;this.readyState=0;this._x=0;this._ws=null;queueMicrotask(()=>ended?this.close(false):ready&&this.open())}_fb(){if(!guest||this._x||this._ws)return;const u=new URL('/play',window.COMMUNITY_ORIGIN||location.origin);u.protocol=u.protocol==='https:'?'wss:':'ws:';const w=new WebSocket(u);this._ws=w;this.readyState=1;w.onmessage=e=>!this._x&&this.onmessage?.({data:e.data});w.onclose=()=>{if(this._ws===w)this._ws=null;if(!this._x){this.readyState=3;current===this&&(current=null);this.onclose?.()}}}open(){if(this.readyState)return;this.readyState=1;transmit('open');this.onopen?.()}send(d){if(this._ws?.readyState===1)this._ws.send(d);else if(this.readyState===1)transmit(d)}close(x=true){if(x)this._x=1;if(guest&&!this._x&&this.readyState!==3){this._fb();return}if(this.readyState===3)return;if(this.readyState===1)transmit('close');this._ws?.close();this._ws=null;this.readyState=3;current===this&&(current=null);queueMicrotask(()=>this.onclose?.())}}
+ window.PeerSocket=class{constructor(){current?.close(true);current=this;this.readyState=0;this._x=0;this._ws=null;this._q=[];queueMicrotask(()=>ended?this.close(false):ready&&this.open())}_fb(){if(!guest||this._x||this._ws)return;const u=new URL('/play',window.COMMUNITY_ORIGIN||location.origin);u.protocol=u.protocol==='https:'?'wss:':'ws:';const w=new WebSocket(u);this._ws=w;this.readyState=1;w.onopen=()=>{while(this._q.length&&w.readyState===1)w.send(this._q.shift())};w.onmessage=e=>!this._x&&this.onmessage?.({data:e.data});w.onclose=()=>{if(this._ws===w)this._ws=null;this._q=[];if(!this._x){this.readyState=3;current===this&&(current=null);this.onclose?.()}}}open(){if(this.readyState)return;this.readyState=1;transmit('open');this.onopen?.()}send(d){if(this._ws){if(this._ws.readyState===1)this._ws.send(d);else if(this._ws.readyState===0)this._q.push(d);return}if(this.readyState===1)transmit(d)}close(x=true){if(x)this._x=1;if(guest&&!this._x&&this.readyState!==3){this._fb();return}if(this.readyState===3)return;if(this.readyState===1)transmit('close');this._ws?.close();this._ws=null;this._q=[];this.readyState=3;current===this&&(current=null);queueMicrotask(()=>this.onclose?.())}}
  function attach(id,link,channel){
   link.channel=channel
   channel.onopen=()=>{if(!host){signal.close();activate()}}

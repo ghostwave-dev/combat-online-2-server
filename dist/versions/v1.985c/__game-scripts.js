@@ -48666,13 +48666,13 @@ window.COMMUNITY_ORIGIN = "";
     const joinRoom = () => {
       if (this.InGameResourcesDownloaded !== true || !this.SmartFoxServer) {
         attempts++;
-        if (attempts >= 160) {
+        if (attempts >= 800) {
           this.communityP2PJoinTimer = null;
           console.error('P2P guest startup timed out before game assets loaded');
           this.Popup.OpenPopup('ROOM UNAVAILABLE', 'Unable to start the match. Please try again.');
           return;
         }
-        this.communityP2PJoinTimer = setTimeout(joinRoom, 250);
+        this.communityP2PJoinTimer = setTimeout(joinRoom, 50);
         return;
       }
       this.communityP2PJoinTimer = null;
