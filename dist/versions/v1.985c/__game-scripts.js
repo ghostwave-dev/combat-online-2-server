@@ -11057,7 +11057,7 @@ GunBehaviour.prototype.MachineGunFire = function (_argument1006) {
     if (this.NextShootAllowedAt -= _argument1006, !(this.NextShootAllowedAt >= 0)) {
       this.Shooting = false;
       !_app3.mouse.isPressed(pc.MOUSEBUTTON_LEFT) && true !== MouseLeft && true !== MouseLeft_2 || false !== this.GameController.RoundEndUI.enabled ? this.TimePressedLeftClick = 0 : (this.Shooting = true, this.TimePressedLeftClick += _argument1006);
-      (true === this.reshoot || true === this.FirstPersonMovement.running || true === this.Reloading || -1 !== this.Readytimer || true === this.FirstPersonMovement.crawling || this.FirstPersonMovement.onladder) && (this.Shooting = false);
+      (true === this.reshoot || true === this.Reloading || -1 !== this.Readytimer || true === this.FirstPersonMovement.crawling || this.FirstPersonMovement.onladder) && (this.Shooting = false);
       var _FireRate = this.FireRate;
       if (true === this.aiming && (_FireRate = 1.15 * this.FireRate), true === this.Shooting) {
         if (true === this.WeaponManager.disableNextShoot && false === IsMobile) this.WeaponManager.disableNextShoot = false;
@@ -11087,7 +11087,7 @@ GunBehaviour.prototype.SingleFire = function (_argument1008) {
       var _app4 = this.app;
       if (this.NextShootAllowedAt -= _argument1008, !(this.NextShootAllowedAt >= 0)) {
         var _flag29 = true;
-        if ((true === this.reshoot || true === this.FirstPersonMovement.running || true === this.Reloading || -1 !== this.Readytimer || true === this.FirstPersonMovement.crawling || this.FirstPersonMovement.onladder) && (_flag29 = false), "SOCCERJAM" === this.SmartFoxServer.CurrentGameMode && (_flag29 = true), true !== _flag29 || !_app4.mouse.isPressed(pc.MOUSEBUTTON_LEFT) && true !== MouseLeft && true !== MouseLeft_2 || false !== this.GameController.RoundEndUI.enabled) {
+        if ((true === this.reshoot || true === this.Reloading || -1 !== this.Readytimer || true === this.FirstPersonMovement.crawling || this.FirstPersonMovement.onladder) && (_flag29 = false), "SOCCERJAM" === this.SmartFoxServer.CurrentGameMode && (_flag29 = true), true !== _flag29 || !_app4.mouse.isPressed(pc.MOUSEBUTTON_LEFT) && true !== MouseLeft && true !== MouseLeft_2 || false !== this.GameController.RoundEndUI.enabled) {
           this.TimePressedLeftClick = 0;
           this.firepressed = false;
         } else {
