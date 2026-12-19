@@ -174,11 +174,21 @@ class Room {
   }
 
   leave(peer) {
-    if (!this.members.delete(peer.user.id)) return;
+    if (!peer || !peer.user) return;
+    const uid = peer.user.id;
+    let removed = false;
+    for (const [k, member] of [...this.members.entries()]) {
+      if (member === peer || k === uid || String(k) === String(uid)) {
+        this.members.delete(k);
+        removed = true;
+      }
+    }
+    if (!removed) return;
     this.releaseVehicle(peer);
-    this.broadcast({t: 'exit', id: peer.user.id});
+    this.broadcast({t: 'exit', id: uid});
     peer.room = null;
-    if (this.ownerId === peer.user.id) {
+    console.log('[ROOM LEAVE]', { roomId: this.id, uid, remaining: this.members.size });
+    if (this.ownerId === uid) {
       this.ownerId = this.members.values().next().value?.user.id ?? null;
       if (this.ownerId !== null) {
         this.broadcast({t:'room-state', ownerId:this.ownerId, antiCheatEnabled:this.antiCheatEnabled});
@@ -531,11 +541,15 @@ class Arena {
   }
 
   disconnect(peer) {
+    if (!peer) return;
     this.peers.delete(peer);
-    const {room} = peer;
+    const room = peer.room || [...this.rooms.values()].find(r => [...r.members.values()].includes(peer));
     if (!room) return;
     room.leave(peer);
-    if (!room.members.size && !room.permanent) this.rooms.delete(room.id);
+    if (!room.members.size && !room.permanent) {
+      this.rooms.delete(room.id);
+      console.log('[ROOM DESTROYED]', { roomId: room.id });
+    }
   }
 
   receive(peer, packet, now = Date.now()) {
