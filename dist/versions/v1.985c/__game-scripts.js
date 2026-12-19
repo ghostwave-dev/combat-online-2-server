@@ -20844,7 +20844,7 @@ SmartFoxServer.prototype.__co2OwnConnPing = function () {
       if (samples.length > 6) samples.shift();
       const pingMs = Math.min(999, Math.max(1, Math.round(samples.reduce((a, b) => a + b, 0) / samples.length)));
       if (self && self.sfs && typeof SFS2X !== 'undefined' && self.sfs.send && self.sfs.mySelf) {
-        self.sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", pingMs)]));
+        self.sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", pingMs)])); if (self && self.socket && self.socket.readyState === 1) { try { self.socket.send(JSON.stringify({t:"vars", data:{Ping:pingMs}})); } catch (_) {} }
       }
       const me = self?.sfs?.mySelf || self?.mySelf;
       if (me) {
