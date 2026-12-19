@@ -9355,8 +9355,10 @@ Region.prototype.TryGetRoomsLoaded = function (_argument916) {
 };
 Region.prototype.ConnectToRegion = function (_argument918, _argument919) {
   if ("LOADING ROOMS.." === this.MainMenu.RoomStatusText.element.text && this.lastRegion === _argument918) return;
+  this.stopAllGetServerRooms();
   this.MainMenu.DisableAllGalleries();
   this.rooms = [];
+  this.currentRooms = [];
   this.totalPages = 0;
   this.currentPageIndex = 0;
   var _value1061 = this.GetServersFromRegion(_argument918);
@@ -9799,7 +9801,31 @@ GetServerRooms.prototype.onConnection = function (_argument965) {
     var _value1182 = new SFS2X.SFSObject();
     _value1182.putUtfString("pass", "");
     this.sfs.send(new SFS2X.LoginRequest("", "", _value1182));
-  } else this.remove();
+  } else {
+    var self = this;
+    var base = (this.ip && this.ip !== "community")
+      ? (this.ip.startsWith("http") ? this.ip : "https://" + this.ip)
+      : (window.COMMUNITY_ORIGIN || location.origin);
+    fetch(base.replace(/\/$/, "") + "/api/rooms", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rooms) {
+        var list = Array.isArray(rooms) ? rooms.map(function (rm) {
+          return {
+            _name: rm.name || (rm.mapName ? ("|" + rm.mapName + "|FFA|0|" + (rm.code || rm.id || "")) : ""),
+            _userCount: Number(rm.players ?? rm.userCount ?? 0),
+            _maxUsers: Number(rm.maxPlayers ?? rm.capacity ?? 8),
+            servercountry: self.servercountry,
+            roomId: rm.id,
+            _isGame: true
+          };
+        }) : [];
+        self.Region && self.Region.GetRooms && self.Region.GetRooms(list, self.ip, self.servercountry);
+      })
+      .catch(function () {
+        self.Region && self.Region.GetRooms && self.Region.GetRooms([], self.ip, self.servercountry);
+      })
+      .finally(function () { self.remove(); });
+  }
 };
 GetServerRooms.prototype.onConnectionLost = function (_argument966) {};
 GetServerRooms.prototype.onLogin = function (_argument967) {
