@@ -9526,6 +9526,14 @@ Region.prototype.stopAllGetServerRooms = function () {
 };
 Region.prototype.GetRooms = function (_argument933, _argument934, _argument935) {
   this.serversResponded++;
+  if (!Array.isArray(_argument933) || _argument933.length === 0) {
+    if (this.serversResponded >= (this.expectedServers || 1)) {
+      this.rooms = [];
+      this.currentRooms = [];
+      this.MainMenu && this.MainMenu.DisableAllGalleries && this.MainMenu.DisableAllGalleries();
+    }
+    return;
+  }
   let _items21 = [];
   for (let _value1107 = _argument933.length - 1; _value1107 >= 0; _value1107--) {
     let _value1108 = _argument933[_value1107];
