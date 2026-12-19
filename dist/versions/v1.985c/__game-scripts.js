@@ -23270,14 +23270,14 @@ SmartFoxServer.prototype.onUserEnterRoom = function (_argument2185) {
   this.SyncCrazyGamesRoomStatus();
 };
 SmartFoxServer.prototype.onUserExitRoom = function (_argument2186) {
-  if (true === this.sfs.lastJoinedRoom.isGame) {
-    var _user2 = _argument2186.user;
-    this.RemoveRemotePlayer(_user2);
-    this.sfs.mySelf !== _argument2186.user && console.log(_argument2186.user.name + " left the room");
+  var _user2 = _argument2186 && _argument2186.user;
+  if (_user2) {
+    try { this.RemoveRemotePlayer(_user2); } catch (_) {}
+    if (this.sfs && this.sfs.mySelf !== _user2) console.log(_user2.name + " left the room");
   }
   setTimeout(function () {
-    true === this.GameController.PauseUI.enabled && this.LoadPlayerList();
-  }.bind(this), 100);
+    try { this.LoadPlayerList && this.LoadPlayerList(); } catch (_) {}
+  }.bind(this), 50);
   this.Vehicles.forEach(_argument2187 => {
     if (_argument2187.entity && _argument2187.entity.script && this.sfs.lastJoinedRoom.containsVariable("vehicle_o" + _argument2187.name)) {
       if (this.sfs.lastJoinedRoom.getVariable("vehicle_o" + _argument2187.name).value === _argument2186.user.id) {
