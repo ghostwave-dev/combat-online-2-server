@@ -23738,6 +23738,9 @@ SmartFoxServer.prototype.Disconnect = function (_argument2228, _argument2229) {
   this.Menu.script.mainMenu.CloseStatus();
   this.RemoveListener();
   try {
+    try { this.__co2StopOwnConnPing && this.__co2StopOwnConnPing(); } catch (_) {}
+    try { if (this.socket && this.socket.readyState <= 1) this.socket.close(1000, "leave"); } catch (_) {}
+    this.socket = null;
     true === _argument2228 ? this.sfs && ("Guest" === this.Account.username && false === this.Account.isLogged ? (this.sfs.disconnect(), this.sfs = null) : this.sfs.send(new SFS2X.LogoutRequest())) : (this.sfs && this.sfs.disconnect(), this.sfs = null);
     try {
       this.triggerEvent("onUnload", null);
