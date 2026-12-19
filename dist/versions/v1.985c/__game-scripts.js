@@ -23750,6 +23750,11 @@ SmartFoxServer.prototype.Disconnect = function (_argument2228, _argument2229) {
   try {
     try { this.__co2StopOwnConnPing && this.__co2StopOwnConnPing(); } catch (_) {}
     try { if (this.socket && this.socket.readyState <= 1) this.socket.close(1000, "leave"); } catch (_) {}
+    try {
+      if (window._communityConnection && typeof window._communityConnection.disconnect === "function") {
+        window._communityConnection.disconnect();
+      }
+    } catch (_) {}
     this.socket = null;
     true === _argument2228 ? this.sfs && ("Guest" === this.Account.username && false === this.Account.isLogged ? (this.sfs.disconnect(), this.sfs = null) : this.sfs.send(new SFS2X.LogoutRequest())) : (this.sfs && this.sfs.disconnect(), this.sfs = null);
     try {

@@ -1207,7 +1207,10 @@ function createServer(options = {}) {
       arena.receive(peer, packet, now);
     });
     socket.on('error', () => socket.terminate());
-    socket.on('close', () => arena.disconnect(peer));
+    socket.on('close', (code, reason) => {
+      console.log('[WS CLOSE]', { uid: peer.user?.id, roomId: peer.room?.id, code, reason: reason?.toString?.() || '' });
+      arena.disconnect(peer);
+    });
     const timeout = setTimeout(() => {
       if (!peer.room) socket.close(1008, 'Join timeout');
     }, 20000);
