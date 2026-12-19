@@ -48496,7 +48496,8 @@ window.COMMUNITY_ORIGIN = "";
       clearInterval(this.monitor);
       this.isConnected = false;
       this.lastJoinedRoom = null;
-      this.socket?.close();
+      try { this.socket?.close(1000, 'leave'); } catch (_) { this.socket?.close(); }
+      this.socket = null;
     }
     enableLagMonitor(enable, seconds) {
       clearInterval(this.monitor);
