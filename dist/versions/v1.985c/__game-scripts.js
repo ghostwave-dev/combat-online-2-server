@@ -23273,6 +23273,16 @@ SmartFoxServer.prototype.onUserExitRoom = function (_argument2186) {
   var _user2 = _argument2186 && _argument2186.user;
   if (_user2) {
     try { this.RemoveRemotePlayer(_user2); } catch (_) {}
+    try {
+      const r = _argument2186.room || (this.sfs && this.sfs.lastJoinedRoom);
+      if (r && r.players && _user2.id !== undefined) {
+        r.players.delete(_user2.id);
+        for (const k of [...r.players.keys()]) {
+          if (String(k) === String(_user2.id)) r.players.delete(k);
+        }
+        try { r.count && r.count(); } catch (_) {}
+      }
+    } catch (_) {}
     if (this.sfs && this.sfs.mySelf !== _user2) console.log(_user2.name + " left the room");
   }
   setTimeout(function () {
@@ -23778,11 +23788,11 @@ SmartFoxServer.prototype.Disconnect = function (_argument2228, _argument2229) {
 };
 SmartFoxServer.prototype.RemoveRemotePlayer = function (_argument2231) {
   if (!_argument2231) return;
-  if (_argument2231 == this.sfs.mySelf) return;
+  if (this.sfs && this.sfs.mySelf && (_argument2231 == this.sfs.mySelf || String(_argument2231.id) === String(this.sfs.mySelf.id))) return;
   const targetId = _argument2231.id;
   for (let i = remotePlayers.length - 1; i >= 0; i--) {
     const entry = remotePlayers[i];
-    if (entry && entry.user && entry.user.id === targetId) {
+    if (entry && entry.user && String(entry.user.id) === String(targetId)) {
       this.DestroyPlayer(entry.entity);
       remotePlayers.splice(i, 1);
     }
