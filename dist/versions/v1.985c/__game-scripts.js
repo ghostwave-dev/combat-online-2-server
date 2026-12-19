@@ -4009,11 +4009,11 @@ MainMenu.prototype.initialize = function () {
   this.StatusWindow = this.app.root.children[0].children[1].findByName("Status");
   this.StatusClose = this.app.root.children[0].children[1].findByName("StatusClose");
   this.StatusClose.button.on("click", function (_argument305) {
-    true !== this.DisableButtons && (this.StartDisableButtons(), this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), this.SmartFoxServer.ForceDisconnect());
+    true !== this.DisableButtons && (this.StartDisableButtons(), this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), (this.SmartFoxServer.__co2StopOwnConnPing && this.SmartFoxServer.__co2StopOwnConnPing(), this.SmartFoxServer.ForceDisconnect()));
   }.bind(this));
   this.StatusButton = this.app.root.children[0].children[1].findByName("StatusButton");
   this.StatusButton.button.on("click", function (_argument306) {
-    true !== this.DisableButtons && (this.StartDisableButtons(), this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), this.Region.OpenSelectRegion(), this.Region.LoadAllPlayers(), this.entity.sound.play("Button"), this.SmartFoxServer.ForceDisconnect());
+    true !== this.DisableButtons && (this.StartDisableButtons(), this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), this.Region.OpenSelectRegion(), this.Region.LoadAllPlayers(), this.entity.sound.play("Button"), (this.SmartFoxServer.__co2StopOwnConnPing && this.SmartFoxServer.__co2StopOwnConnPing(), this.SmartFoxServer.ForceDisconnect()));
   }.bind(this));
   this.LobbyWindow = this.app.root.children[0].children[1].findByName("Lobby");
   this.DiscordBtn = this.app.root.children[0].children[1].findByName("DiscordBtn");
@@ -5746,7 +5746,7 @@ MainMenu.prototype.update = function (_argument505) {
     this.MapsTags = "";
   }
   true === poki_init && ((!(true === IsMobile && false === IsTablet) || "Lobby" === CurrentWindow) && false === this.DownloadUI.enabled && false === this.background.enabled && false === watchingAds && false === watchingAdsReward ? false === this.bannerShowing && this.ToggleDynamicBanner(true) : true === this.bannerShowing && this.ToggleDynamicBanner(false));
-  if ("LatestMaps" === this.currenGalleryMode && false === IsPoki && (this.ApprovedMapsOnlyCheckbox && (this.ApprovedMapsOnlyCheckbox.enabled = true), true !== this.RoomInfoWindow.enabled && true !== this.Mods.RewardPopup.enabled && true !== this.EnterPasswordWindow.enabled && true !== this.Popup.PopupWindow.enabled && true !== this.CreateEventWindow.enabled && true !== this.StatusWindow.enabled && true !== this.DownloadUI.enabled || this.ApprovedMapsOnlyCheckbox && true === this.ApprovedMapsOnlyCheckbox.enabled && (this.ApprovedMapsOnlyCheckbox.enabled = false)), true === this.StatusWindow.enabled ? (this.timer += _argument505, this.timer >= 12 && ("CREATING ROOM.." === this.StatusText.element.text || "JOINING ROOM.." === this.StatusText.element.text ? (this.timer = 0, this.OpenStatus("THE SERVER IS TAKING A LONG TIME TO RESPOND.."), this.StatusButton.enabled = true, this.StatusClose.enabled = true, this.Region.GetServers()) : (this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), this.SmartFoxServer.ForceDisconnect(), this.timer = 0))) : this.timer = 0, true === this.DownloadUI.enabled && (this.loadedCount === this.lastLoadedCount && false === this.InGameResourcesDownloaded ? (this.progressStuckTime += _argument505, this.progressStuckTime >= 10 && this.enablePlayAnyway()) : (this.progressStuckTime = 0, this.lastLoadedCount = this.loadedCount)), true === this.maplistWaitingResponse ? (this.maplistWaitingResponseTimer += _argument505, this.maplistWaitingResponseTimer >= 8 && (this.maplistWaitingResponseTimer = 0, this.maplistWaitingResponse = false)) : this.maplistWaitingResponseTimer = 0, true === this.FadeUI.enabled && true === this.StartFade) {
+  if ("LatestMaps" === this.currenGalleryMode && false === IsPoki && (this.ApprovedMapsOnlyCheckbox && (this.ApprovedMapsOnlyCheckbox.enabled = true), true !== this.RoomInfoWindow.enabled && true !== this.Mods.RewardPopup.enabled && true !== this.EnterPasswordWindow.enabled && true !== this.Popup.PopupWindow.enabled && true !== this.CreateEventWindow.enabled && true !== this.StatusWindow.enabled && true !== this.DownloadUI.enabled || this.ApprovedMapsOnlyCheckbox && true === this.ApprovedMapsOnlyCheckbox.enabled && (this.ApprovedMapsOnlyCheckbox.enabled = false)), true === this.StatusWindow.enabled ? (this.timer += _argument505, this.timer >= 12 && ("CREATING ROOM.." === this.StatusText.element.text || "JOINING ROOM.." === this.StatusText.element.text ? (this.timer = 0, this.OpenStatus("THE SERVER IS TAKING A LONG TIME TO RESPOND.."), this.StatusButton.enabled = true, this.StatusClose.enabled = true, this.Region.GetServers()) : (this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), (this.SmartFoxServer.__co2StopOwnConnPing && this.SmartFoxServer.__co2StopOwnConnPing(), this.SmartFoxServer.ForceDisconnect()), this.timer = 0))) : this.timer = 0, true === this.DownloadUI.enabled && (this.loadedCount === this.lastLoadedCount && false === this.InGameResourcesDownloaded ? (this.progressStuckTime += _argument505, this.progressStuckTime >= 10 && this.enablePlayAnyway()) : (this.progressStuckTime = 0, this.lastLoadedCount = this.loadedCount)), true === this.maplistWaitingResponse ? (this.maplistWaitingResponseTimer += _argument505, this.maplistWaitingResponseTimer >= 8 && (this.maplistWaitingResponseTimer = 0, this.maplistWaitingResponse = false)) : this.maplistWaitingResponseTimer = 0, true === this.FadeUI.enabled && true === this.StartFade) {
     let _opacity = this.FadeUI.element.opacity;
     this.FadeUI.element.opacity -= _opacity > 0.8 ? 0.75 * _argument505 : _opacity > 0.6 ? 1 * _argument505 : _opacity > 0.4 ? 1.25 * _argument505 : 1.5 * _argument505;
     this.FadeUI.element.opacity <= 0 && (this.FadeUI.enabled = false);
@@ -20828,12 +20828,12 @@ SmartFoxServer.prototype.onPingPong = function (_argument1928) {
   this.sfs.send(new SFS2X.SetUserVariablesRequest(_items89));
 };
 SmartFoxServer.prototype.__co2OwnConnPing = function () {
-  if (this.__co2OwnConnPingStarted) return;
+  if (this.__co2OwnConnPingTimer) return;
   this.__co2OwnConnPingStarted = true;
   const self = this;
   const samples = [];
   const pingUrl = window.location.origin + '/content/_PHP/GetXP.php';
-  setInterval(async () => {
+  this.__co2OwnConnPingTimer = setInterval(async () => {
     try {
       const t0 = performance.now();
       await fetch(pingUrl, { method: 'HEAD', cache: 'no-store', referrerPolicy: 'no-referrer' });
@@ -23720,6 +23720,13 @@ SmartFoxServer.prototype.GetVehicleName = function (_argument2227) {
 };
 SmartFoxServer.prototype.LoadMapSettings = function () {
   this.MapSettings_Map && (this.GameModes.script.mapSettings.SkyBox = this.MapSettings_Map.SkyBox, this.GameModes.script.mapSettings.SetSkyBox(true), this.RoomCamera.setPosition(new pc.Vec3(parseFloat(this.MapSettings_Map.Camera.Position.x), parseFloat(this.MapSettings_Map.Camera.Position.y), parseFloat(this.MapSettings_Map.Camera.Position.z))), this.RoomCamera.setLocalEulerAngles(new pc.Vec3(this.MapSettings_Map.Camera.Pitch, this.MapSettings_Map.Camera.Yaw, 0)));
+};
+SmartFoxServer.prototype.__co2StopOwnConnPing = function () {
+  if (this.__co2OwnConnPingTimer) {
+    clearInterval(this.__co2OwnConnPingTimer);
+    this.__co2OwnConnPingTimer = null;
+  }
+  this.__co2OwnConnPingStarted = false;
 };
 SmartFoxServer.prototype.ForceDisconnect = function () {
   this.Menu.script.mainMenu.CloseStatus();

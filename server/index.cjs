@@ -786,21 +786,6 @@ case 'ViewCaptures.php': {
         }
       })();
     }
-    case 'GetXP.php': {
-      if (method === 'HEAD') return respond(res, 204, '');
-      if (method !== 'POST') return respond(res, 405, '');
-      return (async () => {
-        try {
-          const name = typeof fields.name === 'string' ? fields.name.trim() : '';
-          const store = await loadAuthStore();
-          const st = getCo2UserStats(store, name);
-          return respond(res, 200, ['Login Done', st.xp, st.pp, st.zp, st.sp, st.vp].join('|'));
-        } catch (err) {
-          console.error('GetXP.php error:', err.message);
-          return respond(res, 200, 'Login Done|0|0|0|0|0');
-        }
-      })();
-    }
     case 'SearchPlayer.php': {
       if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
