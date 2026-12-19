@@ -23729,6 +23729,13 @@ SmartFoxServer.prototype.__co2StopOwnConnPing = function () {
   this.__co2OwnConnPingStarted = false;
 };
 SmartFoxServer.prototype.ForceDisconnect = function () {
+  try { this.__co2StopOwnConnPing && this.__co2StopOwnConnPing(); } catch (_) {}
+  try {
+    if (this.socket && this.socket.readyState <= 1) this.socket.close();
+  } catch (_) {}
+  try {
+    if (this.sfs && typeof this.sfs.disconnect === "function") this.sfs.disconnect();
+  } catch (_) {}
   this.Menu.script.mainMenu.CloseStatus();
   this.RemoveListener();
   this.sfs = null;
@@ -24205,6 +24212,10 @@ SmartFoxServer.prototype.BackToMenu = function () {
     this.Menu.script.mainMenu.SetGalleryMode("Servers");
     true === this.ForceGetCacheOnLeaveRoom || this.Menu.script.region.lastRegion && this.Menu.script.region.ConnectToRegion(this.Menu.script.region.lastRegion);
     this.ForceGetCacheOnLeaveRoom = false;
+    try {
+      this.Menu.script.region.GetServers && this.Menu.script.region.GetServers();
+      this.Menu.script.region.LoadAllPlayers && this.Menu.script.region.LoadAllPlayers();
+    } catch (_) {}
   }.bind(this), 100);
   this.UpdateAccountStats();
   this.Account.UpdateProfileInfo();
