@@ -577,7 +577,8 @@ class Arena {
       if (room.password !== pass) return fail('Wrong password');
       if (room.bans.has('name:' + peer.user.name.toLowerCase()) ||
           [...peer.identities].some(identity => room.bans.has(identity))) return fail('Banned from this room');
-      if (room.members.size >= room.map.capacity) return fail('Room is full');
+      const cap = Number.isFinite(Number(room.map?.capacity)) && Number(room.map.capacity) > 0 ? Number(room.map.capacity) : 8;
+      if (room.members.size >= cap) return fail('Room is full');
     } else return;
     room.join(peer, now);
   }
