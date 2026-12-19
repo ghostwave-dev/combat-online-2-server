@@ -23730,12 +23730,6 @@ SmartFoxServer.prototype.__co2StopOwnConnPing = function () {
 };
 SmartFoxServer.prototype.ForceDisconnect = function () {
   try { this.__co2StopOwnConnPing && this.__co2StopOwnConnPing(); } catch (_) {}
-  try {
-    if (this.socket && this.socket.readyState <= 1) this.socket.close();
-  } catch (_) {}
-  try {
-    if (this.sfs && typeof this.sfs.disconnect === "function") this.sfs.disconnect();
-  } catch (_) {}
   this.Menu.script.mainMenu.CloseStatus();
   this.RemoveListener();
   this.sfs = null;
