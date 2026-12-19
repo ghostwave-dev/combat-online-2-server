@@ -48593,11 +48593,27 @@ window.COMMUNITY_ORIGIN = "";
           room.count();
           return this.emit(E.USER_ENTER_ROOM, {user:entering, room});
         }
-        case 'exit':
-          if (!user) return;
-          room.players.delete(user.id);
-          room.count();
-          return this.emit(E.USER_EXIT_ROOM, {user, room});
+        case 'exit': {
+          const targetId = user?.id ?? packet.id;
+          let resolvedUser = user;
+          if (!resolvedUser && room?.players) {
+            for (const [k, v] of room.players.entries()) {
+              if (String(k) === String(packet.id) || String(v?.id) === String(packet.id)) {
+                resolvedUser = v;
+                break;
+              }
+            }
+          }
+          if (room?.players) {
+            room.players.delete(targetId);
+            if (resolvedUser?.id !== undefined) room.players.delete(resolvedUser.id);
+            for (const k of [...room.players.keys()]) {
+              if (String(k) === String(packet.id)) room.players.delete(k);
+            }
+          }
+          try { room.count && room.count(); } catch (_) {}
+          return this.emit(E.USER_EXIT_ROOM, {user: resolvedUser || {id: targetId, name: 'Player'}, room});
+        }
         case 'vars':
           if (!user) return;
           if (packet.data.Health !== undefined) {
