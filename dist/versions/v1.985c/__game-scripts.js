@@ -23768,8 +23768,23 @@ SmartFoxServer.prototype.Disconnect = function (_argument2228, _argument2229) {
 SmartFoxServer.prototype.RemoveRemotePlayer = function (_argument2231) {
   if (!_argument2231) return;
   if (_argument2231 == this.sfs.mySelf) return;
-  const _value2747 = remotePlayers.findIndex(_argument2232 => _argument2232.user.id === _argument2231.id);
-  -1 !== _value2747 && (this.DestroyPlayer(remotePlayers[_value2747].entity), remotePlayers.splice(_value2747, 1));
+  const targetId = _argument2231.id;
+  for (let i = remotePlayers.length - 1; i >= 0; i--) {
+    const entry = remotePlayers[i];
+    if (entry && entry.user && entry.user.id === targetId) {
+      this.DestroyPlayer(entry.entity);
+      remotePlayers.splice(i, 1);
+    }
+  }
+  const pv = this.app && this.app.root && this.app.root.findByPath("Root/PlayersAndVehicles");
+  if (pv && targetId !== undefined && targetId !== null) {
+    const targetName = String(targetId);
+    pv.children.slice().forEach(child => {
+      if (child && child.name === targetName && child.tags && !child.tags.has("Vehicle")) {
+        child.destroy();
+      }
+    });
+  }
 };
 SmartFoxServer.prototype.RemoveAllRemotePlayers = function () {
   remotePlayers.forEach(_argument2233 => {
@@ -23785,17 +23800,33 @@ SmartFoxServer.prototype.RemoveAllRemoteZombies = function () {
   RemoteZombies = {};
 };
 SmartFoxServer.prototype.DestroyPlayer = function (_argument2234) {
-  if (_argument2234 && _argument2234.script && _argument2234.script.remotePlayer && _argument2234.script.hitboxManager) {
-    this.GameManager.FreeLookCamera.script.freeLookCamera.target && this.GameManager.FreeLookCamera.script.freeLookCamera.target === _argument2234 && (this.GameManager.FreeLookCamera.script.freeLookCamera.target = null);
-    _argument2234.script.remotePlayer.Weapons.forEach(function (_argument2235) {
-      _argument2235 && _argument2235.destroy();
-    });
-    const _hitboxManager = _argument2234.script.hitboxManager;
-    [_hitboxManager.Head, _hitboxManager.Spine, _hitboxManager.LeftArm, _hitboxManager.RightArm, _hitboxManager.LeftUpLeg, _hitboxManager.RightUpLeg, _hitboxManager.LeftLeg, _hitboxManager.RightLeg].forEach(function (_argument2236) {
-      _argument2236 && _argument2236.destroy();
-    });
-    _argument2234.script.modsLoader.DestroyAllCosmeticEntities();
-    _argument2234.destroy();
+  if (!_argument2234) return;
+  try {
+    const camTarget = this.GameManager && this.GameManager.FreeLookCamera &&
+      this.GameManager.FreeLookCamera.script &&
+      this.GameManager.FreeLookCamera.script.freeLookCamera &&
+      this.GameManager.FreeLookCamera.script.freeLookCamera.target;
+    if (camTarget === _argument2234) {
+      this.GameManager.FreeLookCamera.script.freeLookCamera.target = null;
+    }
+    const script = _argument2234.script;
+    if (script && script.remotePlayer && Array.isArray(script.remotePlayer.Weapons)) {
+      script.remotePlayer.Weapons.forEach(w => w && w.destroy && w.destroy());
+    }
+    const hb = script && script.hitboxManager;
+    if (hb) {
+      [hb.Head, hb.Spine, hb.LeftArm, hb.RightArm, hb.LeftUpLeg, hb.RightUpLeg, hb.LeftLeg, hb.RightLeg]
+        .forEach(part => part && part.destroy && part.destroy());
+    }
+    if (script && script.modsLoader && typeof script.modsLoader.DestroyAllCosmeticEntities === "function") {
+      script.modsLoader.DestroyAllCosmeticEntities();
+    }
+  } catch (err) {
+    console.warn("DestroyPlayer cleanup warning:", err);
+  } finally {
+    if (_argument2234 && typeof _argument2234.destroy === "function") {
+      _argument2234.destroy();
+    }
   }
 };
 SmartFoxServer.prototype.RemoveListener = function () {
