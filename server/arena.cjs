@@ -578,7 +578,10 @@ class Arena {
       if (room.bans.has('name:' + peer.user.name.toLowerCase()) ||
           [...peer.identities].some(identity => room.bans.has(identity))) return fail('Banned from this room');
       const cap = Number.isFinite(Number(room.map?.capacity)) && Number(room.map.capacity) > 0 ? Number(room.map.capacity) : 8;
-      if (room.members.size >= cap) return fail('Room is full');
+      if (room.members.size >= cap) {
+        console.log('[JOIN FULL]', { id: room.id, code: room.code, members: room.members.size, cap, rawCap: room.map?.capacity, names: [...room.members.values()].map(m => m.user?.name) });
+        return fail('Room is full');
+      }
     } else return;
     room.join(peer, now);
   }
