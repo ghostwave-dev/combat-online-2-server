@@ -508,6 +508,12 @@ function api(arena, method, route, fields, res) {
               const stats = typeof getUserStats === 'function'
                 ? getUserStats(store, sessUser)
                 : getCo2UserStats(store, sessUser);
+              if (typeof sess.loginPayload === 'string' && sess.loginPayload.startsWith('Login Done|')) {
+
+                return respond(res, 200, sess.loginPayload);
+
+              }
+
               return respond(res, 200, buildLoginDone(sessUser, tokenParam, stats));
             }
           }
@@ -525,16 +531,16 @@ function api(arena, method, route, fields, res) {
             const sessionToken = (existing && existing !== '0')
               ? existing
               : crypto.randomBytes(24).toString('hex');
-            store.sessions[sessionToken] = {
-              username: user,
-              updatedAt: Date.now()
-            };
-            await saveAuthStore(store);
-            if (!existing || existing === '0') {
-              parts[parts.length - 1] = sessionToken;
-              return parts.join('|');
-            }
-            return txt;
+            const normalizedLine = (existing && existing !== '0')
+          ? txt
+          : (() => { parts[parts.length - 1] = sessionToken; return parts.join('|'); })();
+        store.sessions[sessionToken] = {
+          username: user,
+          updatedAt: Date.now(),
+          loginPayload: normalizedLine
+        };
+        await saveAuthStore(store);
+        return normalizedLine;
           };
     
           if (officialAvailable()) {
