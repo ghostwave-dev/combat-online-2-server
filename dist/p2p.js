@@ -8,6 +8,8 @@
   url.searchParams.set('role','host')
   const android=params.get('android')
   if(android)url.searchParams.set('android',android)
+  url.hash=''
+  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
   location.replace(url.href)
  }
  if(guest&&!/^[A-F0-9]{32}$/i.test(suppliedKey||'')){
