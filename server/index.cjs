@@ -420,20 +420,81 @@ async function saveAuthStore(store) {
   await fetch(url, { method: 'PUT', headers, body: JSON.stringify(clean) });
 }
 
-function buildLoginDone(username, token, stats) {
+function buildLoginDone(username, token, stats, countryCode) {
   const st = stats || { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
-  return ['Login Done', '1', 'player', username, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp, token].join('|');
+  const cc = /^[A-Z]{2}$/.test(String(countryCode || '').trim().toUpperCase())
+    ? String(countryCode).trim().toUpperCase()
+    : 'IT';
+  const continent = cc === 'US' || cc === 'CA' || cc === 'MX' ? 'NA'
+    : cc === 'BR' || cc === 'AR' || cc === 'CL' ? 'SA'
+    : cc === 'JP' || cc === 'KR' || cc === 'CN' || cc === 'IN' ? 'AS'
+    : cc === 'AU' || cc === 'NZ' ? 'OC'
+    : 'EU';
+  return ['Login Done', '1', 'player', username, '', st.kills, st.deaths, st.xp, cc, continent, 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp, token].join('|');
 }
 
 const userInfoCache = new Map();
 const rankingCache = new Map();
 const RANKING_TTL_MS = 10 * 60 * 1000;
 
+const geoIpCache = new Map();
+const GEO_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function extractClientIp(req) {
+  const h = (req && req.headers) || {};
+  const xff = String(h['x-forwarded-for'] || '').split(',')[0].trim();
+  const raw = xff || String(h['x-real-ip'] || h['cf-connecting-ip'] || (req && req.socket && req.socket.remoteAddress) || '').trim();
+  return raw.replace(/^::ffff:/, '');
+}
+
 function detectCountryCode(req) {
   const h = (req && req.headers) || {};
-  const raw = String(h['cf-ipcountry'] || h['x-country-code'] || h['x-vercel-ip-country'] || '').trim().toUpperCase();
+  const raw = String(
+    h['cf-ipcountry'] ||
+    h['x-country-code'] ||
+    h['x-vercel-ip-country'] ||
+    h['x-render-country'] ||
+    h['fly-client-country'] ||
+    h['x-geo-country'] ||
+    ''
+  ).trim().toUpperCase();
   if (/^[A-Z]{2}$/.test(raw) && raw !== 'XX' && raw !== 'T1') return raw;
+  const ip = extractClientIp(req);
+  if (ip && !ip.startsWith('127.') && !ip.startsWith('10.') && !ip.startsWith('192.168.') && ip !== '::1') {
+    const cached = geoIpCache.get(ip);
+    if (cached && (Date.now() - cached.ts) < GEO_CACHE_TTL_MS) return cached.cc;
+  }
   return 'IT';
+}
+
+async function resolveCountryAsync(req) {
+  const fast = detectCountryCode(req);
+  const h = (req && req.headers) || {};
+  const hasHeader = Boolean(String(
+    h['cf-ipcountry'] || h['x-country-code'] || h['x-vercel-ip-country'] ||
+    h['x-render-country'] || h['fly-client-country'] || h['x-geo-country'] || ''
+  ).trim());
+  if (hasHeader) return fast;
+  const ip = extractClientIp(req);
+  if (!ip || ip.startsWith('127.') || ip.startsWith('10.') || ip.startsWith('192.168.') || ip === '::1') {
+    return fast;
+  }
+  const cached = geoIpCache.get(ip);
+  if (cached && (Date.now() - cached.ts) < GEO_CACHE_TTL_MS) return cached.cc;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 1500);
+    const resp = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/country/`, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (resp.ok) {
+      const cc = (await resp.text()).trim().toUpperCase();
+      if (/^[A-Z]{2}$/.test(cc)) {
+        geoIpCache.set(ip, { cc, ts: Date.now() });
+        return cc;
+      }
+    }
+  } catch (_) {}
+  return fast;
 }
 
 function getCachedRanking(key) {
@@ -514,7 +575,7 @@ function api(arena, method, route, fields, res) {
 
               }
 
-              return respond(res, 200, buildLoginDone(sessUser, tokenParam, stats));
+              return respond(res, 200, buildLoginDone(sessUser, tokenParam, stats, detectCountryCode(req)));
             }
           }
     
@@ -581,7 +642,7 @@ function api(arena, method, route, fields, res) {
           return respond(
             res,
             200,
-            buildLoginDone(user.username, token, stats)
+            buildLoginDone(user.username, token, stats, await resolveCountryAsync(req))
           );
         } catch (err) {
           console.error('Login.php error:', err.message);
@@ -870,7 +931,7 @@ case 'ViewCaptures.php': {
           const store = await loadAuthStore();
           const sess = store.sessions[token];
           if (!sess || !sess.username) return respond(res, 200, 'Invalid session');
-          return respond(res, 200, buildLoginDone(sess.username, token, getUserStats(store, sess.username)));
+          return respond(res, 200, buildLoginDone(sess.username, token, getUserStats(store, sess.username), detectCountryCode(req)));
         } catch (err) {
           console.error('Session.php error:', err.message);
           return respond(res, 500, 'Session error');
@@ -978,7 +1039,7 @@ case 'ViewCaptures.php': {
 
           const u = (store.users && store.users[targetUser]) || { username: targetUser || 'player' };
           const st = getCo2UserStats(store, u.username);
-          return respond(res, 200, buildLoginDone(u.username, token || '0', st));
+          return respond(res, 200, buildLoginDone(u.username, token || '0', st, detectCountryCode(req)));
         } catch (err) {
           console.error('GetUserInfo.php error:', err.message);
           return respond(res, 200, 'Login Done|1|player|player|0|0|0|0|IT|EU|false|false|0|0|0|0|0|0|0|0|0');

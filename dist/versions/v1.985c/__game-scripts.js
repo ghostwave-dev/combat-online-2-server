@@ -50381,3 +50381,206 @@ walkRoot(window.pc?.app?.root);
     };
   }, 150);
 })();
+
+
+(function () {
+  if (window.__co2FlagSyncHooked) return;
+  window.__co2FlagSyncHooked = true;
+  const timer = setInterval(() => {
+    if (typeof GameController === 'undefined' || !GameController.prototype || typeof GameController.prototype.OpenUserInfo !== 'function') return;
+    clearInterval(timer);
+    const origOpen = GameController.prototype.OpenUserInfo;
+    GameController.prototype.OpenUserInfo = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
+      try {
+        const savedRaw = localStorage.getItem('co2_auth_session_v1');
+        const saved = savedRaw ? JSON.parse(savedRaw) : null;
+        const cc = String(country || flag || window.communityAccountCountry || (saved && saved.country) || '').trim().toUpperCase();
+        if (/^[A-Z]{2}$/.test(cc)) {
+          country = cc;
+          window.communityAccountCountry = cc;
+        }
+        if (this.UserInfoFlag && this.UserInfoFlag.element && this.app && this.app.assets) {
+          const tex = cc ? this.app.assets.find(cc.toLowerCase() + '.png', 'texture') : null;
+          if (tex && tex.resource) {
+            this.UserInfoFlag.element.enabled = true;
+            this.UserInfoFlag.element.texture = tex.resource;
+          } else {
+            this.UserInfoFlag.element.enabled = false;
+          }
+        }
+      } catch (_) {}
+      return origOpen.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra);
+    };
+  }, 150);
+})();
+
+
+(function () {
+  if (window.__co2ScoreboardFlagsHooked) return;
+  window.__co2ScoreboardFlagsHooked = true;
+
+  const countryMap = (window.__co2PlayerCountryMap = window.__co2PlayerCountryMap || new Map());
+  const overlayId = 'co2-scoreboard-flags-overlay';
+  const failedCodes = new Set();
+
+  function normCc(v) {
+    const s = String(v || '').trim().toLowerCase();
+    return /^[a-z]{2}$/.test(s) && s !== 'xx' && s !== 't1' ? s : '';
+  }
+
+  function svgFallback(cc) {
+    const label = (cc || '??').toUpperCase().slice(0, 2);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="16" rx="2" fill="#2b303a"/><text x="12" y="11.5" text-anchor="middle" font-family="sans-serif" font-size="9" font-weight="700" fill="#f3f4f6">${label}</text></svg>`;
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+
+  function rememberCountry(name, cc) {
+    const n = String(name || '').trim().toLowerCase();
+    const c = normCc(cc);
+    if (n && c) countryMap.set(n, c);
+  }
+
+  // Cattura paese da OpenUserInfo
+  const origOpen = GameController && GameController.prototype && GameController.prototype.OpenUserInfo;
+  if (typeof origOpen === 'function' && !origOpen.__co2FlagWrapped) {
+    const wrapped = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
+      rememberCountry(name, country || flag || window.communityAccountCountry);
+      return origOpen.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra);
+    };
+    wrapped.__co2FlagWrapped = true;
+    GameController.prototype.OpenUserInfo = wrapped;
+  }
+
+  function ensureOverlay() {
+    let el = document.getElementById(overlayId);
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = overlayId;
+    el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden;';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function projectToClient(canvas, rect, worldPos, app) {
+    const cam = app && app.root && app.root.findByName && (app.root.findByName('Camera') || app.root.findByName('UICamera'));
+    if (cam && cam.camera && typeof cam.camera.worldToScreen === 'function') {
+      const sp = new pc.Vec3();
+      cam.camera.worldToScreen(worldPos, sp);
+      if (sp.z < 0) return null;
+      const sx = rect.width / (canvas.width || rect.width || 1);
+      const sy = rect.height / (canvas.height || rect.height || 1);
+      return { x: rect.left + sp.x * sx, y: rect.top + sp.y * sy };
+    }
+    return null;
+  }
+
+  function collectRows(app) {
+    const out = [];
+    const seen = new Set();
+
+    // 1) Fonte primaria: righe reali della scoreboard in-room
+    const listeners = window.SmartFoxServer && SmartFoxServer.prototype && null;
+    void listeners;
+    const apps = (pc && pc.Application && pc.Application._applications) || (app ? [app] : []);
+    for (const a of apps) {
+      const root = a && a.root;
+      if (!root) continue;
+      const list = a.__co2LastPlayerList;
+      if (Array.isArray(list)) {
+        for (const row of list) {
+          if (!row || !row.enabled) continue;
+          const nameEnt = row.children && row.children[5];
+          const txt = nameEnt && nameEnt.element && String(nameEnt.element.text || '').trim();
+          if (!txt || txt.toUpperCase() === 'PLAYER NAME') continue;
+          const key = txt.toLowerCase() + ':' + (row.getGuid ? row.getGuid() : (nameEnt && nameEnt.getGuid && nameEnt.getGuid()) || out.length);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ txt, ent: nameEnt || row });
+        }
+      }
+    }
+
+    // 2) Fallback: cerca entita' nome attive solo se il pannello pausa/tab e' visibile
+    if (!out.length && app && app.root) {
+      const pause = app.root.findByName && (app.root.findByName('PauseUI') || app.root.findByName('Scoreboard'));
+      if (pause && pause.enabled === false) return out;
+      const walk = (ent) => {
+        if (!ent || !ent.enabled) return;
+        const n = String(ent.name || '');
+        if (ent.element && typeof ent.element.text === 'string' && /playername|username|nick/i.test(n)) {
+          const txt = ent.element.text.trim();
+          if (txt && txt.toUpperCase() !== 'PLAYER NAME' && !seen.has(txt.toLowerCase())) {
+            seen.add(txt.toLowerCase());
+            out.push({ txt, ent });
+          }
+        }
+        const ch = ent.children || [];
+        for (let i = 0; i < ch.length; i++) walk(ch[i]);
+      };
+      walk(pause || app.root);
+    }
+    return out;
+  }
+
+  function syncFlags() {
+    const canvas = document.querySelector('canvas');
+    const overlay = ensureOverlay();
+    if (!canvas || document.hidden) {
+      if (overlay.childNodes.length) overlay.replaceChildren();
+      return;
+    }
+    const app = window.pc && pc.Application && pc.Application.getApplication();
+    if (!app || !app.root) return;
+
+    // Aggancia l'ultima PlayerListUI_temp se disponibile sul contesto GameController
+    try {
+      const sfs = app.root.findByName && app.root.findByName('Network');
+      const gc = sfs && sfs.script && sfs.script.smartFoxServer && sfs.script.smartFoxServer.GameController;
+      if (gc && Array.isArray(gc.PlayerListUI_temp)) app.__co2LastPlayerList = gc.PlayerListUI_temp;
+    } catch (_) {}
+
+    const myName = String(window.communityAccountName || '').trim().toLowerCase();
+    const myCc = normCc(window.communityAccountCountry) || 'it';
+    if (myName) rememberCountry(myName, myCc);
+
+    const rows = collectRows(app);
+    if (!rows.length) {
+      if (overlay.childNodes.length) overlay.replaceChildren();
+      return;
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    const frag = document.createDocumentFragment();
+
+    for (const r of rows) {
+      const key = r.txt.toLowerCase();
+      const cc = countryMap.get(key) || (key === myName ? myCc : '');
+      if (!cc) continue;
+
+      const wp = r.ent && r.ent.getPosition && r.ent.getPosition();
+      if (!wp) continue;
+      const pt = projectToClient(canvas, rect, wp, app);
+      if (!pt) continue;
+
+      const img = document.createElement('img');
+      img.alt = cc.toUpperCase();
+      img.src = failedCodes.has(cc) ? svgFallback(cc) : ('https://flagcdn.com/w20/' + cc + '.png');
+      img.onerror = function () {
+        failedCodes.add(cc);
+        if (this.dataset.fb) {
+          this.style.display = 'none';
+          return;
+        }
+        this.dataset.fb = '1';
+        this.src = svgFallback(cc);
+      };
+      img.style.cssText =
+        'position:fixed;width:18px;height:12px;object-fit:cover;border-radius:2px;' +
+        'box-shadow:0 0 2px rgba(0,0,0,.75);left:' + Math.round(pt.x - 26) + 'px;top:' + Math.round(pt.y - 6) + 'px;';
+      frag.appendChild(img);
+    }
+    overlay.replaceChildren(frag);
+  }
+
+  setInterval(syncFlags, 350);
+})();
