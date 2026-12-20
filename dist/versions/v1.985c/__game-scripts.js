@@ -50250,6 +50250,7 @@ walkRoot(window.pc?.app?.root);
 
   window.co2SaveSession = function (sess) {
     try { sessionStorage.removeItem(LOGOUT_FLAG); } catch (_) {}
+    try { if (sess && sess.username) { window.communityAccountName = sess.username; localStorage.setItem('communityName', sess.username); } } catch (_) {}
     return writeSession(sess);
   };
   const LOGOUT_FLAG = 'co2_logout_manual_v1';
@@ -50348,4 +50349,35 @@ walkRoot(window.pc?.app?.root);
     tries++;
     if (installHooks() || tries > 120) clearInterval(timer);
   }, 100);
+})();
+
+
+(function () {
+  if (window.__co2RoomUserInfoHooked) return;
+  window.__co2RoomUserInfoHooked = true;
+  const timer = setInterval(() => {
+    if (typeof GameController === 'undefined' || !GameController.prototype || typeof GameController.prototype.OpenUserInfo !== 'function') return;
+    clearInterval(timer);
+    const origOpen = GameController.prototype.OpenUserInfo;
+    GameController.prototype.OpenUserInfo = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
+      try {
+        const acc = (this.Menu && this.Menu.script && this.Menu.script.account) || window.Account;
+        const savedRaw = localStorage.getItem('co2_auth_session_v1');
+        const saved = savedRaw ? JSON.parse(savedRaw) : null;
+        const loggedName = (acc && acc.username) || window.communityAccountName || (saved && saved.username) || '';
+        const isGuestSlot = !name || /^guest/i.test(String(name).trim());
+        if (loggedName && (isGuestSlot || String(name).trim().toLowerCase() === String(loggedName).toLowerCase())) {
+          if (acc && acc.isLogged) {
+            name = acc.username || loggedName;
+            kills = (Number(kills) > 0) ? kills : (acc.kills ?? kills);
+            deaths = (Number(deaths) > 0) ? deaths : (acc.deaths ?? deaths);
+            xp = (Number(xp) > 0) ? xp : (acc.xp ?? xp);
+          } else if (isGuestSlot) {
+            name = loggedName;
+          }
+        }
+      } catch (_) {}
+      return origOpen.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra);
+    };
+  }, 150);
 })();
