@@ -50272,7 +50272,7 @@ walkRoot(window.pc?.app?.root);
           if (saved && saved.username && !window.alredyLogin && !window.__co2AutoLoginAttempted) {
             window.__co2AutoLoginAttempted = true;
             const self = this;
-            setTimeout(() => {
+            const runAutoLogin = (attempt) => {
               try {
                 if (self.Login_UsernameInput) {
                   const inp = self.Login_UsernameInput.script && self.Login_UsernameInput.script.input;
@@ -50293,11 +50293,16 @@ walkRoot(window.pc?.app?.root);
                   .then(txt => {
                     if (txt && txt.startsWith('Login Done|') && typeof self.LoginProcess === 'function') {
                       self.LoginProcess(txt);
+                    } else if (attempt < 3) {
+                      setTimeout(() => runAutoLogin(attempt + 1), 1200 * attempt);
                     }
                   })
-                  .catch(() => {});
+                  .catch(() => {
+                    if (attempt < 3) setTimeout(() => runAutoLogin(attempt + 1), 1200 * attempt);
+                  });
               } catch (_) {}
-            }, 600);
+            };
+            setTimeout(() => runAutoLogin(1), 800);
           }
           return res;
         };

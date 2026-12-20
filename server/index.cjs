@@ -486,50 +486,96 @@ function api(arena, method, route, fields, res) {
     case 'Login.php': {
       if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
-
+    
       return (async () => {
         const name = typeof fields.name === 'string' ? fields.name.trim() : '';
         const password = typeof fields.password === 'string' ? fields.password : '';
-
-        if (!name || !password) {
-          return respond(res, 400, 'Missing username or password');
-        }
-
-        if (officialAvailable()) {
-          if (typeof fields.hash !== 'string' || !fields.hash) {
-            return respond(res, 400, 'Missing login hash');
-          }
-          try {
-            const text = await officialText('Login.php', {
-              name, password, hash: fields.hash
-            });
-            if (text && text.trim()) return respond(res, 200, text);
-            return respond(res, 502, 'Official login unavailable.');
-          } catch (err) {
-            console.error('Official login failed:', err.message);
-            return respond(res, 502, 'Official login unavailable. Try again later.');
-          }
-        }
-
+        const tokenParam = typeof fields.token === 'string' ? fields.token.trim() : '';
+        const isAutoResume = String(fields.auto || '') === '1' || String(fields.resume || '') === '1';
+        const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+    
         try {
           const store = await loadAuthStore();
-          const user = store.users[name.toLowerCase()];
+          store.sessions = store.sessions || {};
+    
+          if (isAutoResume && tokenParam && store.sessions[tokenParam]) {
+            const sess = store.sessions[tokenParam];
+            const age = Date.now() - Number(sess.updatedAt || 0);
+            const sessUser = String(sess.username || '').trim();
+            if (sessUser && age <= SESSION_TTL_MS && (!name || name.toLowerCase() === sessUser.toLowerCase())) {
+              sess.updatedAt = Date.now();
+              await saveAuthStore(store);
+              const stats = typeof getUserStats === 'function'
+                ? getUserStats(store, sessUser)
+                : getCo2UserStats(store, sessUser);
+              return respond(res, 200, buildLoginDone(sessUser, tokenParam, stats));
+            }
+          }
+    
+          if (!name || !password) {
+            return respond(res, 400, 'Missing username or password');
+          }
+    
+          const attachSessionToken = async (rawText, fallbackUsername) => {
+            const txt = String(rawText || '').trim();
+            if (!txt.startsWith('Login Done|')) return txt;
+            const parts = txt.split('|');
+            const user = String(parts[3] || fallbackUsername || name).trim() || name;
+            const existing = String(parts[parts.length - 1] || '').trim();
+            const sessionToken = (existing && existing !== '0')
+              ? existing
+              : crypto.randomBytes(24).toString('hex');
+            store.sessions[sessionToken] = {
+              username: user,
+              updatedAt: Date.now()
+            };
+            await saveAuthStore(store);
+            if (!existing || existing === '0') {
+              parts[parts.length - 1] = sessionToken;
+              return parts.join('|');
+            }
+            return txt;
+          };
+    
+          if (officialAvailable()) {
+            if (typeof fields.hash !== 'string' || !fields.hash) {
+              return respond(res, 400, 'Missing login hash');
+            }
+            try {
+              const text = await officialText('Login.php', {
+                name, password, hash: fields.hash
+              });
+              if (text && text.trim()) {
+                const finalText = await attachSessionToken(text, name);
+                return respond(res, 200, finalText);
+              }
+              return respond(res, 502, 'Official login unavailable.');
+            } catch (err) {
+              console.error('Official login failed:', err.message);
+              return respond(res, 502, 'Official login unavailable. Try again later.');
+            }
+          }
+    
+          const user = store.users && store.users[name.toLowerCase()];
           if (!user) return respond(res, 200, 'Username does not exist');
           if (!verifyPassword(password, user.passwordHash)) {
             return respond(res, 200, 'Password is incorrect');
           }
-
+    
           const token = crypto.randomBytes(24).toString('hex');
           store.sessions[token] = {
             username: user.username,
             updatedAt: Date.now()
           };
           await saveAuthStore(store);
-
+    
+          const stats = typeof getUserStats === 'function'
+            ? getUserStats(store, user.username)
+            : getCo2UserStats(store, user.username);
           return respond(
             res,
             200,
-            buildLoginDone(user.username, token, getUserStats(store, user.username))
+            buildLoginDone(user.username, token, stats)
           );
         } catch (err) {
           console.error('Login.php error:', err.message);
