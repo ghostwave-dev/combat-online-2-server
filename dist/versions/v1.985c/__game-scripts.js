@@ -50365,6 +50365,8 @@ walkRoot(window.pc?.app?.root);
   const countryMap = (window.__co2PlayerCountryMap = window.__co2PlayerCountryMap || new Map());
   const overlayId = 'co2-scoreboard-flags-overlay';
   const failedCodes = new Set();
+  const GEO_KEY = 'co2_geo_cc_v1';
+  const GEO_TTL_MS = 24 * 60 * 60 * 1000;
 
   function normCc(v) {
     const s = String(v || '').trim().toLowerCase();
@@ -50377,10 +50379,67 @@ walkRoot(window.pc?.app?.root);
     if (n && c) countryMap.set(n, c);
   }
 
-  function svgFallback(cc) {
-    const label = (cc || '??').toUpperCase().slice(0, 2);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="16" rx="2" fill="#2b303a"/><text x="12" y="11.5" text-anchor="middle" font-family="sans-serif" font-size="9" font-weight="700" fill="#f3f4f6">${label}</text></svg>`;
-    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  function readSessionProfile() {
+    try {
+      const raw = localStorage.getItem('co2_auth_session_v1');
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeSessionCountry(cc) {
+    const c = normCc(cc);
+    if (!c) return;
+    window.communityAccountCountry = c.toUpperCase();
+    try {
+      sessionStorage.setItem(GEO_KEY, JSON.stringify({ cc: c, ts: Date.now() }));
+      const cur = readSessionProfile();
+      if (cur && typeof cur === 'object') {
+        cur.country = c.toUpperCase();
+        localStorage.setItem('co2_auth_session_v1', JSON.stringify(cur));
+      }
+    } catch (_) {}
+  }
+
+  // Rilevamento IP leggero: una sola volta per sessione/TTL
+  async function detectOnceIpCountry() {
+    try {
+      const cachedRaw = sessionStorage.getItem(GEO_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && normCc(cached.cc) && (Date.now() - Number(cached.ts || 0)) < GEO_TTL_MS) {
+          window.communityAccountCountry = cached.cc.toUpperCase();
+          return cached.cc;
+        }
+      }
+    } catch (_) {}
+
+    const prof = readSessionProfile();
+    const existing = normCc(window.communityAccountCountry || (prof && prof.country));
+    if (existing) {
+      writeSessionCountry(existing);
+      return existing;
+    }
+
+    if (window.__co2GeoIpPromise) return window.__co2GeoIpPromise;
+    window.__co2GeoIpPromise = (async () => {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 1800);
+        const resp = await fetch('https://ipapi.co/country/', { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(timer);
+        if (resp && resp.ok) {
+          const cc = normCc(await resp.text());
+          if (cc) {
+            writeSessionCountry(cc);
+            return cc;
+          }
+        }
+      } catch (_) {}
+      return '';
+    })();
+    return window.__co2GeoIpPromise;
   }
 
   function harvestFromObject(obj) {
@@ -50397,22 +50456,17 @@ walkRoot(window.pc?.app?.root);
     }
   }
 
-  // Intercetta risposte fetch/XHR dei rankings per estrarre il paese senza usare IP
+  // Intercetta solo le risposte di ranking per la mappa bandiere, senza toccare l'account locale
   if (typeof window.fetch === 'function' && !window.fetch.__co2RankFlagWrapped) {
     const origFetch = window.fetch.bind(window);
     const wrappedFetch = async (...args) => {
       const res = await origFetch(...args);
       try {
         const url = String((args[0] && args[0].url) || args[0] || '');
-        if (/rank|leader|top|score|userinfo/i.test(url)) {
+        if (/rank|leader|top|score/i.test(url)) {
           const clone = res.clone();
           const txt = await clone.text();
-          try { harvestFromObject(JSON.parse(txt)); } catch (_) {
-            const parts = txt.split('|');
-            if (parts.length > 9 && parts[3] && normCc(parts[8])) {
-              rememberCountry(parts[3], parts[8]);
-            }
-          }
+          try { harvestFromObject(JSON.parse(txt)); } catch (_) {}
         }
       } catch (_) {}
       return res;
@@ -50421,12 +50475,38 @@ walkRoot(window.pc?.app?.root);
     window.fetch = wrappedFetch;
   }
 
-  // Cattura paese anche da OpenUserInfo (se presente)
+  // Protegge il profilo locale da reset/fallback dopo RANKING o uscita room
+  function getLocalAccountSnapshot() {
+    const prof = readSessionProfile();
+    const acc = (window.Account && typeof window.Account === 'object') ? window.Account : null;
+    const name = String(window.communityAccountName || (prof && prof.username) || (acc && acc.username) || '').trim();
+    const isGuest = !name || /^guest\d*$/i.test(name);
+    return {
+      name: isGuest ? '' : name,
+      xp: prof && prof.xp != null ? prof.xp : null,
+      kills: prof && prof.kills != null ? prof.kills : null,
+      deaths: prof && prof.deaths != null ? prof.deaths : null,
+      level: prof && prof.level != null ? prof.level : null,
+      country: normCc(window.communityAccountCountry || (prof && prof.country))
+    };
+  }
+
   const origOpen = GameController && GameController.prototype && GameController.prototype.OpenUserInfo;
   if (typeof origOpen === 'function' && !origOpen.__co2RankFlagWrapped) {
     const wrappedOpen = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
-      rememberCountry(name, country || flag);
-      const cc = normCc(country || flag) || countryMap.get(String(name || '').trim().toLowerCase()) || '';
+      const snap = getLocalAccountSnapshot();
+      const targetName = String(name || '').trim();
+      const isSelf = Boolean(snap.name && (!targetName || targetName.toLowerCase() === snap.name.toLowerCase() || /^guest\d*$/i.test(targetName)));
+
+      if (isSelf && snap.name) {
+        name = snap.name;
+        if ((Number(xp) === 2500 || !Number(xp)) && Number(snap.xp) > 2500) xp = snap.xp;
+        if (!Number(kills) && Number(snap.kills) > 0) kills = snap.kills;
+        if (!Number(deaths) && Number(snap.deaths) > 0) deaths = snap.deaths;
+      }
+
+      const cc = normCc(country || flag) || countryMap.get(String(name || '').trim().toLowerCase()) || snap.country || '';
+      if (name && cc) rememberCountry(name, cc);
       window.__co2ActiveUserInfo = { name: String(name || '').trim(), cc, ts: Date.now() };
       return origOpen.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, cc ? cc.toUpperCase() : country, clan, flag, extra);
     };
@@ -50456,7 +50536,7 @@ walkRoot(window.pc?.app?.root);
     };
     img.style.cssText =
       'position:fixed;width:' + (w || 18) + 'px;height:' + (h || 12) + 'px;object-fit:cover;border-radius:2px;' +
-      'box-shadow:0 0 2px rgba(0,0,0,.8);left:' + Math.round(left) + 'px;top:' + Math.round(top) + 'px;';
+      'box-shadow:0 0 2px rgba(0,0,0,.85);left:' + Math.round(left) + 'px;top:' + Math.round(top) + 'px;';
     return img;
   }
 
@@ -50471,44 +50551,40 @@ walkRoot(window.pc?.app?.root);
     const root = app && app.root;
     if (!root) return;
 
+    const snap = getLocalAccountSnapshot();
+    const fallbackCc = snap.country || normCc(window.communityAccountCountry);
     const rect = canvas.getBoundingClientRect();
     const frag = document.createDocumentFragment();
 
-    // 1) Card UserInfo visibile: bandiera accanto al nome e accanto a LEVEL
+    // 1) Card UserInfo visibile: bandiera accanto al nome e accanto al livello
     const userInfoWin = root.findByName && root.findByName('UserInfoWindow');
     const activeInfo = window.__co2ActiveUserInfo;
-    if (userInfoWin && userInfoWin.enabled && activeInfo && (Date.now() - activeInfo.ts) < 15000) {
-      const cc = activeInfo.cc || countryMap.get(activeInfo.name.toLowerCase()) || '';
+    if (userInfoWin && userInfoWin.enabled && activeInfo && (Date.now() - activeInfo.ts) < 20000) {
+      const cc = normCc(activeInfo.cc) || countryMap.get(activeInfo.name.toLowerCase()) || fallbackCc;
       if (cc) {
         const cardW = Math.min(420, rect.width * 0.42);
         const cardH = Math.min(210, rect.height * 0.34);
         const cardLeft = rect.left + (rect.width - cardW) / 2;
         const cardTop = rect.top + (rect.height - cardH) / 2;
-        // Vicino al nome (in alto a sinistra del testo nella card)
-        frag.appendChild(makeFlagImg(cc, cardLeft + cardW * 0.34, cardTop + cardH * 0.23, 18, 12));
-        // Vicino al livello (subito sotto/accanto a LEVEL X)
-        frag.appendChild(makeFlagImg(cc, cardLeft + cardW * 0.56, cardTop + cardH * 0.34, 16, 11));
+        frag.appendChild(makeFlagImg(cc, cardLeft + cardW * 0.32, cardTop + cardH * 0.24, 18, 12));
+        frag.appendChild(makeFlagImg(cc, cardLeft + cardW * 0.56, cardTop + cardH * 0.35, 16, 11));
       }
     }
 
-    // 2) Scoreboard pausa: bandiera allineata alla riga nome (solo se PauseUI e' visibile)
+    // 2) Scoreboard pausa: bandiera allineata alle righe visibili
     const pauseUi = root.findByName && root.findByName('PauseUI');
     const list = app && app.__co2LastPlayerList;
     if (pauseUi && pauseUi.enabled && Array.isArray(list)) {
       const visibleRows = list.filter(r => r && r.enabled && r.children && r.children[5] && r.children[5].element);
-      const count = visibleRows.length;
-      if (count > 0) {
+      if (visibleRows.length > 0) {
         const tableCenterX = rect.left + rect.width * 0.5;
         const tableTopY = rect.top + rect.height * 0.445;
-        const rowStepY = 26;
         visibleRows.forEach((row, idx) => {
           const name = String(row.children[5].element.text || '').trim();
           if (!name || name.toUpperCase() === 'PLAYER NAME') return;
-          const cc = countryMap.get(name.toLowerCase()) || '';
+          const cc = countryMap.get(name.toLowerCase()) || (snap.name && name.toLowerCase() === snap.name.toLowerCase() ? fallbackCc : '');
           if (!cc) return;
-          const x = tableCenterX - 118;
-          const y = tableTopY + idx * rowStepY;
-          frag.appendChild(makeFlagImg(cc, x, y, 18, 12));
+          frag.appendChild(makeFlagImg(cc, tableCenterX - 122, tableTopY + idx * 26, 18, 12));
         });
       }
     }
@@ -50516,6 +50592,7 @@ walkRoot(window.pc?.app?.root);
     overlay.replaceChildren(frag);
   }
 
+  detectOnceIpCountry();
   setInterval(syncFlags, 350);
 })();
 
