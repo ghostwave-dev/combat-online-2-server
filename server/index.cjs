@@ -1004,7 +1004,9 @@ case 'ViewCaptures.php': {
         try {
           const rawId = typeof fields.id === 'string' ? fields.id.trim() : String(fields.id || '').trim();
           const hash = typeof fields.hash === 'string' ? fields.hash.trim() : '';
-          const cacheKey = rawId || hash;
+          const reqName = [fields.name, fields.username, fields.user, fields.player, fields.target]
+            .find(v => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
+          const cacheKey = [rawId.toLowerCase(), reqName.toLowerCase(), hash].filter(Boolean).join('|');
 
           if (rawId && typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
             try {
@@ -1048,7 +1050,9 @@ case 'ViewCaptures.php': {
             return respond(res, 200, `${rawId}|${hash || '0'}|Player ${rawId}|Player|0|0|0|0|IT|unknown||`);
           }
 
-          const u = (store.users && store.users[targetUser]) || { username: targetUser || 'player' };
+          const targetLower = String(targetUser || '').toLowerCase();
+          const matchedKey = Object.keys(store.users || {}).find(k => k.toLowerCase() === targetLower);
+          const u = (matchedKey && store.users[matchedKey]) || { username: targetUser || 'player' };
           const st = getCo2UserStats(store, u.username);
           return respond(res, 200, buildLoginDone(u.username, token || '0', st, detectCountryCode(req)));
         } catch (err) {
