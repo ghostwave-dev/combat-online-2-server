@@ -50185,6 +50185,17 @@ walkRoot(window.pc?.app?.root);
       scheduleWelcome(menu,Math.max(0,readWelcomeNextAt() - Date.now()));
     },0);
   };
+
+  document.addEventListener('click', function (ev) {
+    const t = ev && ev.target;
+    if (!t || !t.closest) return;
+    const btn = t.closest('[data-logout], .logout-btn, #logoutBtn');
+    const isPowerIcon = t.tagName === 'svg' && t.closest('.account-modal, .statistics-modal, [class*="account"], [class*="stats"]');
+    if (btn || (isPowerIcon && ev.offsetX > 0)) {
+      window.co2ClearSession();
+    }
+  }, true);
+
 })();
 
 
@@ -50196,20 +50207,31 @@ walkRoot(window.pc?.app?.root);
 
   function readSession() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.username) return parsed;
-      }
+      if (sessionStorage.getItem(LOGOUT_FLAG) === '1') return null;
     } catch (_) {}
+    let cookieSess = null;
     try {
       const m = document.cookie.match(new RegExp('(?:^|; )' + COOKIE_NAME + '=([^;]*)'));
       if (m && m[1]) {
         const parsed = JSON.parse(decodeURIComponent(m[1]));
-        if (parsed && parsed.username) return parsed;
+        if (parsed && parsed.username) cookieSess = parsed;
       }
     } catch (_) {}
-    return null;
+    if (!cookieSess) return null;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.username && parsed.username === cookieSess.username) {
+          return {
+            username: parsed.username,
+            token: parsed.token || cookieSess.token || '',
+            ts: parsed.ts || cookieSess.ts || 0
+          };
+        }
+      }
+    } catch (_) {}
+    return cookieSess;
   }
 
   function writeSession(sess) {
@@ -50226,10 +50248,20 @@ walkRoot(window.pc?.app?.root);
     } catch (_) {}
   }
 
-  window.co2SaveSession = writeSession;
+  window.co2SaveSession = function (sess) {
+    try { sessionStorage.removeItem(LOGOUT_FLAG); } catch (_) {}
+    return writeSession(sess);
+  };
+  const LOGOUT_FLAG = 'co2_logout_manual_v1';
   window.co2ClearSession = function () {
+    try { sessionStorage.setItem(LOGOUT_FLAG, '1'); } catch (_) {}
     try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
-    try { document.cookie = COOKIE_NAME + '=; Max-Age=0; Path=/; SameSite=Lax'; } catch (_) {}
+    try {
+      const secure = location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = COOKIE_NAME + '=; Max-Age=0; Path=/; SameSite=Lax' + secure;
+    } catch (_) {}
+    window.__co2AutoLoginAttempted = false;
+    window.alredyLogin = false;
   };
 
   function installHooks() {
