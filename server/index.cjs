@@ -148,6 +148,17 @@ function requestOfficial(route, fields, address, timeoutMs = OFFICIAL_TIMEOUT_MS
 }
 
 // Descarga un recurso binario (vistas previas, avatares) del servidor oficial.
+
+// __co2AvatarFallback: evita loop di 502 su avatar upload mancanti/irraggiungibili
+function sendAvatarFallbackSvg(res) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="#1f242d"/><circle cx="32" cy="24" r="11" fill="#4b5563"/><path d="M14 54c2-10 10-16 18-16s16 6 18 16" fill="#4b5563"/></svg>';
+  res.writeHead(200, {
+    'Content-Type': 'image/svg+xml; charset=utf-8',
+    'Cache-Control': 'public, max-age=300'
+  });
+  res.end(svg);
+}
+
 function requestOfficialBinary(pathname, address) {
   return new Promise((resolve, reject) => {
     const options = {host: OFFICIAL_HOST, port: 443, path: pathname, method: 'GET', servername: OFFICIAL_HOST,
