@@ -14,7 +14,8 @@
  }
  window.resetP2PJoinState=()=>{
   try{window.communityP2PRoomId=null}catch{}
-  try{if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch{}
+  try{if(typeof links?.clear==='function')links.clear();if(typeof pendingJoins?.clear==='function')pendingJoins.clear()}catch{}
+  try{const u=new URL(location.href);if(u.searchParams.get('role')==='host')u.searchParams.delete('room');u.hash='';history.replaceState(null,'',u.pathname+u.search)}catch{}
  }
  if(guest&&!/^[A-F0-9]{32}$/i.test(suppliedKey||'')){
   window.joinPublicP2PRoom=async()=>{throw new Error('Open the host lobby to join public rooms')}

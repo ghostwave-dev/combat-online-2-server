@@ -49133,7 +49133,7 @@ window.COMMUNITY_ORIGIN = "";
           clearTimeout(guardTimer);
           this._joiningP2PRoom = false;
           this.CloseStatus();
-          this.Popup.OpenPopup('ROOM UNAVAILABLE', (error && error.message) || 'UNABLE TO JOIN THIS ROOM.');
+          if (!(location.search.includes('role=host') && location.hash.includes('group='))) { this.Popup.OpenPopup('ROOM UNAVAILABLE', (error && error.message) || 'UNABLE TO JOIN THIS ROOM.'); }
         });
   };
   const loadGuest = Account.prototype.LoadGuestInfo;
