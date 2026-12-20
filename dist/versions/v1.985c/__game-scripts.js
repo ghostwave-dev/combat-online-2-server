@@ -50668,3 +50668,33 @@ walkRoot(window.pc?.app?.root);
     GameController.prototype.OpenUserInfo = wrapped;
   }, 150);
 })();
+
+
+(function () {
+  if (window.__co2TargetSafeUserInfoHooked) return;
+  window.__co2TargetSafeUserInfoHooked = true;
+  const iv = setInterval(() => {
+    if (typeof GameController === 'undefined' || !GameController.prototype || typeof GameController.prototype.OpenUserInfo !== 'function') return;
+    clearInterval(iv);
+    if (GameController.prototype.OpenUserInfo.__co2TargetSafe) return;
+    const orig = GameController.prototype.OpenUserInfo;
+    const wrapped = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
+      const res = orig.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra);
+      try {
+        const myName = String(window.communityAccountName || (this.SmartFoxServer && this.SmartFoxServer.sfs && this.SmartFoxServer.sfs.mySelf && this.SmartFoxServer.sfs.mySelf.name) || '').trim().toLowerCase();
+        const targetName = String(name || '').trim().toLowerCase();
+        const isSelf = Boolean(myName && targetName && myName === targetName);
+        const win = this.UserInfoWindow;
+        if (win && typeof win.findByName === 'function') {
+          for (const n of ['SpectateBtn', 'SpectatePlayerBtn', 'SpectateButton']) {
+            const b = win.findByName(n);
+            if (b) b.enabled = !isSelf;
+          }
+        }
+      } catch (_) {}
+      return res;
+    };
+    wrapped.__co2TargetSafe = true;
+    GameController.prototype.OpenUserInfo = wrapped;
+  }, 200);
+})();
