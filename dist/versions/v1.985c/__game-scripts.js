@@ -50371,27 +50371,67 @@ walkRoot(window.pc?.app?.root);
     return /^[a-z]{2}$/.test(s) && s !== 'xx' && s !== 't1' ? s : '';
   }
 
-  function svgFallback(cc) {
-    const label = (cc || '??').toUpperCase().slice(0, 2);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="16" rx="2" fill="#2b303a"/><text x="12" y="11.5" text-anchor="middle" font-family="sans-serif" font-size="9" font-weight="700" fill="#f3f4f6">${label}</text></svg>`;
-    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
-  }
-
   function rememberCountry(name, cc) {
     const n = String(name || '').trim().toLowerCase();
     const c = normCc(cc);
     if (n && c) countryMap.set(n, c);
   }
 
-  // Cattura paese da OpenUserInfo
-  const origOpen = GameController && GameController.prototype && GameController.prototype.OpenUserInfo;
-  if (typeof origOpen === 'function' && !origOpen.__co2FlagWrapped) {
-    const wrapped = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
-      rememberCountry(name, country || flag || window.communityAccountCountry);
-      return origOpen.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra);
+  function svgFallback(cc) {
+    const label = (cc || '??').toUpperCase().slice(0, 2);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="16" rx="2" fill="#2b303a"/><text x="12" y="11.5" text-anchor="middle" font-family="sans-serif" font-size="9" font-weight="700" fill="#f3f4f6">${label}</text></svg>`;
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+
+  function harvestFromObject(obj) {
+    if (!obj || typeof obj !== 'object') return;
+    if (Array.isArray(obj)) {
+      for (const item of obj) harvestFromObject(item);
+      return;
+    }
+    const name = obj.username || obj.userName || obj.name || obj.nick || obj.playerName;
+    const cc = obj.country || obj.countryCode || obj.country_code || obj.cc || obj.flag;
+    if (name && normCc(cc)) rememberCountry(name, cc);
+    for (const k of ['data', 'list', 'players', 'ranking', 'rankings', 'entries', 'users', 'rows']) {
+      if (obj[k]) harvestFromObject(obj[k]);
+    }
+  }
+
+  // Intercetta risposte fetch/XHR dei rankings per estrarre il paese senza usare IP
+  if (typeof window.fetch === 'function' && !window.fetch.__co2RankFlagWrapped) {
+    const origFetch = window.fetch.bind(window);
+    const wrappedFetch = async (...args) => {
+      const res = await origFetch(...args);
+      try {
+        const url = String((args[0] && args[0].url) || args[0] || '');
+        if (/rank|leader|top|score|userinfo/i.test(url)) {
+          const clone = res.clone();
+          const txt = await clone.text();
+          try { harvestFromObject(JSON.parse(txt)); } catch (_) {
+            const parts = txt.split('|');
+            if (parts.length > 9 && parts[3] && normCc(parts[8])) {
+              rememberCountry(parts[3], parts[8]);
+            }
+          }
+        }
+      } catch (_) {}
+      return res;
     };
-    wrapped.__co2FlagWrapped = true;
-    GameController.prototype.OpenUserInfo = wrapped;
+    wrappedFetch.__co2RankFlagWrapped = true;
+    window.fetch = wrappedFetch;
+  }
+
+  // Cattura paese anche da OpenUserInfo (se presente)
+  const origOpen = GameController && GameController.prototype && GameController.prototype.OpenUserInfo;
+  if (typeof origOpen === 'function' && !origOpen.__co2RankFlagWrapped) {
+    const wrappedOpen = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
+      rememberCountry(name, country || flag);
+      const cc = normCc(country || flag) || countryMap.get(String(name || '').trim().toLowerCase()) || '';
+      window.__co2ActiveUserInfo = { name: String(name || '').trim(), cc, ts: Date.now() };
+      return origOpen.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, cc ? cc.toUpperCase() : country, clan, flag, extra);
+    };
+    wrappedOpen.__co2RankFlagWrapped = true;
+    GameController.prototype.OpenUserInfo = wrappedOpen;
   }
 
   function ensureOverlay() {
@@ -50404,68 +50444,20 @@ walkRoot(window.pc?.app?.root);
     return el;
   }
 
-  function projectToClient(canvas, rect, worldPos, app) {
-    const cam = app && app.root && app.root.findByName && (app.root.findByName('Camera') || app.root.findByName('UICamera'));
-    if (cam && cam.camera && typeof cam.camera.worldToScreen === 'function') {
-      const sp = new pc.Vec3();
-      cam.camera.worldToScreen(worldPos, sp);
-      if (sp.z < 0) return null;
-      const sx = rect.width / (canvas.width || rect.width || 1);
-      const sy = rect.height / (canvas.height || rect.height || 1);
-      return { x: rect.left + sp.x * sx, y: rect.top + sp.y * sy };
-    }
-    return null;
-  }
-
-  function collectRows(app) {
-    const out = [];
-    const seen = new Set();
-
-    // 1) Fonte primaria: righe reali della scoreboard in-room
-    const listeners = window.SmartFoxServer && SmartFoxServer.prototype && null;
-    void listeners;
-    const rawApps = pc && pc.Application && pc.Application._applications;
-    const apps = Array.isArray(rawApps)
-      ? rawApps
-      : (rawApps && typeof rawApps === 'object' ? Object.values(rawApps) : (app ? [app] : []));
-    for (const a of apps) {
-      const root = a && a.root;
-      if (!root) continue;
-      const list = a.__co2LastPlayerList;
-      if (Array.isArray(list)) {
-        for (const row of list) {
-          if (!row || !row.enabled) continue;
-          const nameEnt = row.children && row.children[5];
-          const txt = nameEnt && nameEnt.element && String(nameEnt.element.text || '').trim();
-          if (!txt || txt.toUpperCase() === 'PLAYER NAME') continue;
-          const key = txt.toLowerCase() + ':' + (row.getGuid ? row.getGuid() : (nameEnt && nameEnt.getGuid && nameEnt.getGuid()) || out.length);
-          if (seen.has(key)) continue;
-          seen.add(key);
-          out.push({ txt, ent: nameEnt || row });
-        }
-      }
-    }
-
-    // 2) Fallback: cerca entita' nome attive solo se il pannello pausa/tab e' visibile
-    if (!out.length && app && app.root) {
-      const pause = app.root.findByName && (app.root.findByName('PauseUI') || app.root.findByName('Scoreboard'));
-      if (pause && pause.enabled === false) return out;
-      const walk = (ent) => {
-        if (!ent || !ent.enabled) return;
-        const n = String(ent.name || '');
-        if (ent.element && typeof ent.element.text === 'string' && /playername|username|nick/i.test(n)) {
-          const txt = ent.element.text.trim();
-          if (txt && txt.toUpperCase() !== 'PLAYER NAME' && !seen.has(txt.toLowerCase())) {
-            seen.add(txt.toLowerCase());
-            out.push({ txt, ent });
-          }
-        }
-        const ch = ent.children || [];
-        for (let i = 0; i < ch.length; i++) walk(ch[i]);
-      };
-      walk(pause || app.root);
-    }
-    return out;
+  function makeFlagImg(cc, left, top, w, h) {
+    const img = document.createElement('img');
+    img.alt = cc.toUpperCase();
+    img.src = failedCodes.has(cc) ? svgFallback(cc) : ('https://flagcdn.com/w20/' + cc + '.png');
+    img.onerror = function () {
+      failedCodes.add(cc);
+      if (this.dataset.fb) { this.style.display = 'none'; return; }
+      this.dataset.fb = '1';
+      this.src = svgFallback(cc);
+    };
+    img.style.cssText =
+      'position:fixed;width:' + (w || 18) + 'px;height:' + (h || 12) + 'px;object-fit:cover;border-radius:2px;' +
+      'box-shadow:0 0 2px rgba(0,0,0,.8);left:' + Math.round(left) + 'px;top:' + Math.round(top) + 'px;';
+    return img;
   }
 
   function syncFlags() {
@@ -50476,55 +50468,51 @@ walkRoot(window.pc?.app?.root);
       return;
     }
     const app = window.pc && pc.Application && pc.Application.getApplication();
-    if (!app || !app.root) return;
-
-    // Aggancia l'ultima PlayerListUI_temp se disponibile sul contesto GameController
-    try {
-      const sfs = app.root.findByName && app.root.findByName('Network');
-      const gc = sfs && sfs.script && sfs.script.smartFoxServer && sfs.script.smartFoxServer.GameController;
-      if (gc && Array.isArray(gc.PlayerListUI_temp)) app.__co2LastPlayerList = gc.PlayerListUI_temp;
-    } catch (_) {}
-
-    const myName = String(window.communityAccountName || '').trim().toLowerCase();
-    const myCc = normCc(window.communityAccountCountry) || 'it';
-    if (myName) rememberCountry(myName, myCc);
-
-    const rows = collectRows(app);
-    if (!rows.length) {
-      if (overlay.childNodes.length) overlay.replaceChildren();
-      return;
-    }
+    const root = app && app.root;
+    if (!root) return;
 
     const rect = canvas.getBoundingClientRect();
     const frag = document.createDocumentFragment();
 
-    for (const r of rows) {
-      const key = r.txt.toLowerCase();
-      const cc = countryMap.get(key) || (key === myName ? myCc : '');
-      if (!cc) continue;
-
-      const wp = r.ent && r.ent.getPosition && r.ent.getPosition();
-      if (!wp) continue;
-      const pt = projectToClient(canvas, rect, wp, app);
-      if (!pt) continue;
-
-      const img = document.createElement('img');
-      img.alt = cc.toUpperCase();
-      img.src = failedCodes.has(cc) ? svgFallback(cc) : ('https://flagcdn.com/w20/' + cc + '.png');
-      img.onerror = function () {
-        failedCodes.add(cc);
-        if (this.dataset.fb) {
-          this.style.display = 'none';
-          return;
-        }
-        this.dataset.fb = '1';
-        this.src = svgFallback(cc);
-      };
-      img.style.cssText =
-        'position:fixed;width:18px;height:12px;object-fit:cover;border-radius:2px;' +
-        'box-shadow:0 0 2px rgba(0,0,0,.75);left:' + Math.round(pt.x - 26) + 'px;top:' + Math.round(pt.y - 6) + 'px;';
-      frag.appendChild(img);
+    // 1) Card UserInfo visibile: bandiera accanto al nome e accanto a LEVEL
+    const userInfoWin = root.findByName && root.findByName('UserInfoWindow');
+    const activeInfo = window.__co2ActiveUserInfo;
+    if (userInfoWin && userInfoWin.enabled && activeInfo && (Date.now() - activeInfo.ts) < 15000) {
+      const cc = activeInfo.cc || countryMap.get(activeInfo.name.toLowerCase()) || '';
+      if (cc) {
+        const cardW = Math.min(420, rect.width * 0.42);
+        const cardH = Math.min(210, rect.height * 0.34);
+        const cardLeft = rect.left + (rect.width - cardW) / 2;
+        const cardTop = rect.top + (rect.height - cardH) / 2;
+        // Vicino al nome (in alto a sinistra del testo nella card)
+        frag.appendChild(makeFlagImg(cc, cardLeft + cardW * 0.34, cardTop + cardH * 0.23, 18, 12));
+        // Vicino al livello (subito sotto/accanto a LEVEL X)
+        frag.appendChild(makeFlagImg(cc, cardLeft + cardW * 0.56, cardTop + cardH * 0.34, 16, 11));
+      }
     }
+
+    // 2) Scoreboard pausa: bandiera allineata alla riga nome (solo se PauseUI e' visibile)
+    const pauseUi = root.findByName && root.findByName('PauseUI');
+    const list = app && app.__co2LastPlayerList;
+    if (pauseUi && pauseUi.enabled && Array.isArray(list)) {
+      const visibleRows = list.filter(r => r && r.enabled && r.children && r.children[5] && r.children[5].element);
+      const count = visibleRows.length;
+      if (count > 0) {
+        const tableCenterX = rect.left + rect.width * 0.5;
+        const tableTopY = rect.top + rect.height * 0.445;
+        const rowStepY = 26;
+        visibleRows.forEach((row, idx) => {
+          const name = String(row.children[5].element.text || '').trim();
+          if (!name || name.toUpperCase() === 'PLAYER NAME') return;
+          const cc = countryMap.get(name.toLowerCase()) || '';
+          if (!cc) return;
+          const x = tableCenterX - 118;
+          const y = tableTopY + idx * rowStepY;
+          frag.appendChild(makeFlagImg(cc, x, y, 18, 12));
+        });
+      }
+    }
+
     overlay.replaceChildren(frag);
   }
 
