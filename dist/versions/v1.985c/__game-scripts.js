@@ -23289,13 +23289,12 @@ SmartFoxServer.prototype.onLogin = function (_argument2184) {
 SmartFoxServer.prototype.onUserEnterRoom = function (_argument2185) {
   if (true === this.sfs.lastJoinedRoom.isGame) {
     var _user = _argument2185.user;
-    if (!_user.name.includes("Guest")) {
+    if (_user && (!this.sfs || !this.sfs.mySelf || _user.id !== this.sfs.mySelf.id)) {
       let _value2656 = 0;
       _user.containsVariable("XP") && (_value2656 = _user.getVariable("XP").value);
-      let _value2657 = this.Account.getRankNameByXP(_value2656),
-        _value2658 = this.Account.getColorByXP(_value2656);
-      this.AddChatMessage("[color=\"#" + _value2658 + "\"](" + _value2657 + ")[/color] " + _user.name + " joined.");
-      console.log(_argument2185.user.name + " enter the room");
+      let _value2657 = this.Account ? this.Account.getRankNameByXP(_value2656) : "Guest",
+        _value2658 = this.Account ? this.Account.getColorByXP(_value2656) : "cccccc";
+      this.AddChatMessage("[color=\"#"+_value2658+"\"]("+ _value2657 +")[/color] " + _user.name + " joined.");
     }
   }
   setTimeout(function () {
