@@ -6416,7 +6416,7 @@ Account.prototype.Login = function () {
               "Account" === CurrentWindow && this.MainMenu.OpenStatus("signing in to your account..");
               self_account = this;
               var _value685 = MD5(_value683 + _value684 + secret_key);
-              pc.http.post("https://combatonline2.com/content/_PHP/Login.php", {
+              pc.http.post("/content/_PHP/Login.php", {
                 name: _value683,
                 password: _value684,
                 hash: _value685
@@ -50185,4 +50185,130 @@ walkRoot(window.pc?.app?.root);
       scheduleWelcome(menu,Math.max(0,readWelcomeNextAt() - Date.now()));
     },0);
   };
+})();
+
+
+(function () {
+  if (window.__co2AutoLoginInstalled) return;
+  window.__co2AutoLoginInstalled = true;
+  const STORAGE_KEY = 'co2_auth_session_v1';
+  const COOKIE_NAME = 'co2_auth_session';
+
+  function readSession() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.username) return parsed;
+      }
+    } catch (_) {}
+    try {
+      const m = document.cookie.match(new RegExp('(?:^|; )' + COOKIE_NAME + '=([^;]*)'));
+      if (m && m[1]) {
+        const parsed = JSON.parse(decodeURIComponent(m[1]));
+        if (parsed && parsed.username) return parsed;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function writeSession(sess) {
+    if (!sess || !sess.username) return;
+    const payload = JSON.stringify({
+      username: String(sess.username).trim(),
+      token: String(sess.token || '').trim(),
+      ts: Date.now()
+    });
+    try { localStorage.setItem(STORAGE_KEY, payload); } catch (_) {}
+    try {
+      const secure = location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = COOKIE_NAME + '=' + encodeURIComponent(payload) + '; Max-Age=2592000; Path=/; SameSite=Lax' + secure;
+    } catch (_) {}
+  }
+
+  window.co2SaveSession = writeSession;
+  window.co2ClearSession = function () {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    try { document.cookie = COOKIE_NAME + '=; Max-Age=0; Path=/; SameSite=Lax'; } catch (_) {}
+  };
+
+  function installHooks() {
+    if (typeof Account === 'undefined' || !Account.prototype) return false;
+    if (!Account.prototype.__co2SessionHooked) {
+      Account.prototype.__co2SessionHooked = true;
+
+      const origLoginProcess = Account.prototype.LoginProcess;
+      if (typeof origLoginProcess === 'function') {
+        Account.prototype.LoginProcess = function (resp) {
+          try {
+            const txt = String(resp || '');
+            if (txt.startsWith('Login Done|')) {
+              const parts = txt.split('|');
+              const user = parts[3] || '';
+              const token = parts[parts.length - 1] || '';
+              if (user) writeSession({ username: user, token });
+            }
+          } catch (_) {}
+          return origLoginProcess.apply(this, arguments);
+        };
+      }
+
+      const origLoadGuest = Account.prototype.LoadGuestInfo;
+      if (typeof origLoadGuest === 'function') {
+        Account.prototype.LoadGuestInfo = function () {
+          const saved = readSession();
+          if (saved && saved.username && !window.__co2GuestOverride && typeof this.LoginProcess === 'function') {
+            return;
+          }
+          return origLoadGuest.apply(this, arguments);
+        };
+      }
+
+      const origInit = Account.prototype.initialize;
+      if (typeof origInit === 'function') {
+        Account.prototype.initialize = function () {
+          const res = origInit.apply(this, arguments);
+          const saved = readSession();
+          if (saved && saved.username && !window.alredyLogin && !window.__co2AutoLoginAttempted) {
+            window.__co2AutoLoginAttempted = true;
+            const self = this;
+            setTimeout(() => {
+              try {
+                if (self.Login_UsernameInput) {
+                  const inp = self.Login_UsernameInput.script && self.Login_UsernameInput.script.input;
+                  if (inp && inp.element) inp.element.value = saved.username;
+                  else if (inp) inp.value = saved.username;
+                }
+                const body = new URLSearchParams({
+                  name: saved.username,
+                  token: saved.token || '',
+                  auto: '1'
+                }).toString();
+                fetch('/content/_PHP/Login.php', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                  body
+                })
+                  .then(r => r.text())
+                  .then(txt => {
+                    if (txt && txt.startsWith('Login Done|') && typeof self.LoginProcess === 'function') {
+                      self.LoginProcess(txt);
+                    }
+                  })
+                  .catch(() => {});
+              } catch (_) {}
+            }, 600);
+          }
+          return res;
+        };
+      }
+    }
+    return true;
+  }
+
+  let tries = 0;
+  const timer = setInterval(() => {
+    tries++;
+    if (installHooks() || tries > 120) clearInterval(timer);
+  }, 100);
 })();
