@@ -1152,7 +1152,27 @@ if (pathname.startsWith('/content/_PHP/')) {
   const allowedOfficialAsset = /^\/content\/(?:_Upload|images)\//.test(pathname) ||
     /^\/content\/_Mods\/CHARACTERS(?:_TEXTURES)?\/[^/]+$/.test(pathname) ||
     /^\/content\/_Images\/Mods\/[^/]+$/.test(pathname);
-  if (!officialAvailable() || !allowedOfficialAsset) return respond(res, 404, 'Not found');
+  if (!allowedOfficialAsset) return respond(res, 404, 'Not found');
+  // __co2AvatarLoopGuard: prova cache locale (dist/public) e su errore/502 risponde con SVG placeholder
+  const localCandidates = [
+    path.join(__dirname, '../dist', pathname),
+    path.join(__dirname, '../public', pathname)
+  ];
+  for (const candidate of localCandidates) {
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        const type = types[path.extname(pathname).toLowerCase()] || 'application/octet-stream';
+        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' });
+        fs.createReadStream(candidate).pipe(res);
+        return;
+      }
+    } catch (_) {}
+  }
+  if (!officialAvailable()) {
+    if (/\/avatars\//i.test(pathname)) return sendAvatarFallbackSvg(res);
+    return respond(res, 404, 'Not found');
+  }
+
   // Vistas previas y avatares del catálogo oficial: se descargan una vez y se
   // guardan en public para las siguientes compilaciones.
   for (const address of [officialAddress, ...OFFICIAL_ADDRESSES.filter(item => item !== officialAddress)]) {
