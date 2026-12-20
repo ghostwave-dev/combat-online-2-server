@@ -12,6 +12,10 @@
   try{history.replaceState(null,'',location.pathname+location.search)}catch{}
   location.replace(url.href)
  }
+ window.resetP2PJoinState=()=>{
+  try{window.communityP2PRoomId=null}catch{}
+  try{if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch{}
+ }
  if(guest&&!/^[A-F0-9]{32}$/i.test(suppliedKey||'')){
   window.joinPublicP2PRoom=async()=>{throw new Error('Open the host lobby to join public rooms')}
   window.returnToP2PHostMenu()

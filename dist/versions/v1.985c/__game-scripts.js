@@ -49112,12 +49112,25 @@ window.COMMUNITY_ORIGIN = "";
       this.Popup.OpenPopup('ROOM UNAVAILABLE', 'Reload the game to restore public room connections.');
       return;
     }
-    this.OpenStatus('JOINING ROOM...');
-    this.RoomInfoWindow.enabled = false;
-    window.joinPublicP2PRoom(room._publicP2PRoom).catch(error => {
-      this.CloseStatus();
-      this.Popup.OpenPopup('ROOM UNAVAILABLE', error.message || 'UNABLE TO JOIN THIS ROOM.');
-    });
+      if (this._joiningP2PRoom) return;
+      this._joiningP2PRoom = true;
+      try { window.resetP2PJoinState && window.resetP2PJoinState(); } catch (_e) {}
+      this.OpenStatus('JOINING ROOM...');
+      this.RoomInfoWindow.enabled = false;
+      window.joinPublicP2PRoom(room._publicP2PRoom).catch(error => {
+        this._joiningP2PRoom = false;
+        this.CloseStatus();
+        try {
+          const key = 'co2_p2p_rejoin_fallback';
+          const now = Date.now();
+          const last = Number(sessionStorage.getItem(key) || '0');
+          if (location.search.includes('role=guest') && now - last > 15000) {
+            sessionStorage.setItem(key, String(now));
+            if (typeof window.returnToP2PHostMenu === 'function') { window.returnToP2PHostMenu(); return; }
+          }
+        } catch (_e) {}
+        this.Popup.OpenPopup('ROOM UNAVAILABLE', error.message || 'UNABLE TO JOIN THIS ROOM.');
+      });
   };
   const loadGuest = Account.prototype.LoadGuestInfo;
   Account.prototype.LoadGuestInfo = function () {
