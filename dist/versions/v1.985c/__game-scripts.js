@@ -50492,27 +50492,40 @@ walkRoot(window.pc?.app?.root);
   }
 
   const origOpen = GameController && GameController.prototype && GameController.prototype.OpenUserInfo;
-  if (typeof origOpen === 'function' && !origOpen.__co2RankFlagWrapped) {
-    const wrappedOpen = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
-      const snap = getLocalAccountSnapshot();
-      const targetName = String(name || '').trim();
-      const isSelf = Boolean(snap.name && (!targetName || targetName.toLowerCase() === snap.name.toLowerCase() || /^guest\d*$/i.test(targetName)));
+    if (typeof origOpen === 'function' && !origOpen.__co2RankFlagWrappedV2) {
+      const wrappedOpen = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
+        const snap = getLocalAccountSnapshot();
+        const rawTarget = String(name || '').trim();
+        const targetKey = rawTarget.toLowerCase();
+        const selfKey = String(snap.name || '').trim().toLowerCase();
+        const isSelf = Boolean(selfKey && targetKey && targetKey === selfKey);
 
-      if (isSelf && snap.name) {
-        name = snap.name;
-        if ((Number(xp) === 2500 || !Number(xp)) && Number(snap.xp) > 2500) xp = snap.xp;
-        if (!Number(kills) && Number(snap.kills) > 0) kills = snap.kills;
-        if (!Number(deaths) && Number(snap.deaths) > 0) deaths = snap.deaths;
-      }
+        // Applica lo snapshot locale SOLO al proprio profilo autenticato, mai ad altri giocatori o guest
+        if (isSelf && snap.name) {
+          if ((Number(xp) === 2500 || !Number(xp)) && Number(snap.xp) > 2500) xp = snap.xp;
+          if (!Number(kills) && Number(snap.kills) > 0) kills = snap.kills;
+          if (!Number(deaths) && Number(snap.deaths) > 0) deaths = snap.deaths;
+        }
 
-      const cc = normCc(country || flag) || countryMap.get(String(name || '').trim().toLowerCase()) || snap.country || '';
-      if (name && cc) rememberCountry(name, cc);
-      window.__co2ActiveUserInfo = { name: String(name || '').trim(), cc, ts: Date.now() };
-      return origOpen.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, cc ? cc.toUpperCase() : country, clan, flag, extra);
-    };
-    wrappedOpen.__co2RankFlagWrapped = true;
-    GameController.prototype.OpenUserInfo = wrappedOpen;
-  }
+        const cc = normCc(country || flag) || (targetKey ? countryMap.get(targetKey) : '') || (isSelf ? snap.country : '') || '';
+        if (rawTarget && cc) rememberCountry(rawTarget, cc);
+        window.__co2ActiveUserInfo = { name: rawTarget, cc, isSelf, ts: Date.now() };
+
+        const out = origOpen.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, cc ? cc.toUpperCase() : country, clan, flag, extra);
+        try {
+          const win = this.UserInfoWindow;
+          if (win && typeof win.findByName === 'function') {
+            for (const btnName of ['SpectateBtn', 'SpectatePlayerBtn', 'SpectateButton']) {
+              const btn = win.findByName(btnName);
+              if (btn) btn.enabled = !isSelf;
+            }
+          }
+        } catch (_) {}
+        return out;
+      };
+      wrappedOpen.__co2RankFlagWrappedV2 = true;
+      GameController.prototype.OpenUserInfo = wrappedOpen;
+    }
 
   function ensureOverlay() {
     let el = document.getElementById(overlayId);
