@@ -966,7 +966,7 @@ case 'ViewCaptures.php': {
           const localMatches = Object.values(store.users || {})
             .filter(u => u && u.username && (!q || String(u.username).toLowerCase().includes(q)))
             .map(u => {
-              const st = getCo2UserStats(store, u.username);
+              const st = (store.stats && store.stats[String(u.username || '').toLowerCase()]) ? getCo2UserStats(store, u.username) : getUserStats(store, u.username);
               return [u.username, st.xp, st.kills, st.deaths].join('|');
             });
 
