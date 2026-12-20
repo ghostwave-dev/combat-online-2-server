@@ -425,41 +425,115 @@ function buildLoginDone(username, token, stats) {
   return ['Login Done', '1', 'player', username, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp, token].join('|');
 }
 
+const rankingCache = new Map();
+const RANKING_TTL_MS = 10 * 60 * 1000;
+
+function detectCountryCode(req) {
+  const h = (req && req.headers) || {};
+  const raw = String(h['cf-ipcountry'] || h['x-country-code'] || h['x-vercel-ip-country'] || '').trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(raw) && raw !== 'XX' && raw !== 'T1') return raw;
+  return 'IT';
+}
+
+function getCachedRanking(key) {
+  const entry = rankingCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > RANKING_TTL_MS) return null;
+  return entry.value;
+}
+
+function setCachedRanking(key, value) {
+  if (!value || !String(value).trim()) return;
+  rankingCache.set(key, { value: String(value), ts: Date.now() });
+}
+
+const AVATAR_FALLBACK_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64'
+);
+
 function api(arena, method, route, fields, res) {
   switch (route) {
     case 'Ranking.php': {
       if (method === 'HEAD') return respond(res, 204, '');
       if (method !== 'POST') return respond(res, 405, '');
-      if (!officialAvailable()) return respond(res, 503, 'Official ranking unavailable.');
+      const mode = String(fields.mode || 'GLOBAL').trim().toUpperCase();
+      const reqHeaders = (res && res.req && res.req.headers) || {};
+      let value = String(fields.value || '').trim();
+      if (mode === 'COUNTRY' && !value) {
+        const raw = String(reqHeaders['cf-ipcountry'] || reqHeaders['x-country-code'] || '').trim().toUpperCase();
+        value = /^[A-Z]{2}$/.test(raw) ? raw : 'IT';
+      }
+      if (mode === 'CONTINENT' && !value) value = 'EU';
+      const offset = Number(fields.offset || 0) || 0;
+      const cacheKey = `${mode}|${value}|${offset}`;
       return (async () => {
         try {
-          const text = await officialText('Ranking.php', {
-            mode: fields.mode || '',
-            value: fields.value || '',
-            offset: fields.offset || 0
-          });
-          return respond(res, 200, text);
-        } catch (error) {
-          console.error('Official ranking request failed', error.message);
-          return respond(res, 502, 'Official ranking unavailable.');
-        }
+          if (typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
+            const text = await officialText('Ranking.php', { mode, value, offset });
+            if (text && String(text).trim()) {
+              setCachedRanking(cacheKey, text);
+              return respond(res, 200, text);
+            }
+          }
+        } catch (_) {}
+        const cached = getCachedRanking(cacheKey);
+        if (cached) return respond(res, 200, cached);
+        return respond(res, 200, '0|');
       })();
     }
     case 'Login.php': {
-      if (method !== 'POST' || !fields.name || !fields.password || !fields.hash) {
-        return respond(res, 404, 'This service is unavailable on the community server.');
-      }
+      if (method === 'HEAD') return respond(res, 204, '');
+      if (method !== 'POST') return respond(res, 405, '');
+
       return (async () => {
-        if (officialAvailable()) {
-          try {
-            const text = await officialText('Login.php', {name: fields.name, password: fields.password, hash: fields.hash});
-            // El servidor responde "Login Done|..." o un aviso de texto
-            // ("User does not exist"). El cliente ya interpreta ambos.
-            if (text && text.trim()) return respond(res, 200, text);
-          } catch {}
-          return respond(res, 502, 'Official login unavailable. Try again later.');
+        const name = typeof fields.name === 'string' ? fields.name.trim() : '';
+        const password = typeof fields.password === 'string' ? fields.password : '';
+
+        if (!name || !password) {
+          return respond(res, 400, 'Missing username or password');
         }
-        return respond(res, 404, 'This service is unavailable on the community server.');
+
+        if (officialAvailable()) {
+          if (typeof fields.hash !== 'string' || !fields.hash) {
+            return respond(res, 400, 'Missing login hash');
+          }
+          try {
+            const text = await officialText('Login.php', {
+              name, password, hash: fields.hash
+            });
+            if (text && text.trim()) return respond(res, 200, text);
+            return respond(res, 502, 'Official login unavailable.');
+          } catch (err) {
+            console.error('Official login failed:', err.message);
+            return respond(res, 502, 'Official login unavailable. Try again later.');
+          }
+        }
+
+        try {
+          const store = await loadAuthStore();
+          const user = store.users[name.toLowerCase()];
+          if (!user) return respond(res, 200, 'Username does not exist');
+          if (!verifyPassword(password, user.passwordHash)) {
+            return respond(res, 200, 'Password is incorrect');
+          }
+
+          const token = crypto.randomBytes(24).toString('hex');
+          store.sessions[token] = {
+            username: user.username,
+            updatedAt: Date.now()
+          };
+          await saveAuthStore(store);
+
+          return respond(
+            res,
+            200,
+            buildLoginDone(user.username, token, getUserStats(store, user.username))
+          );
+        } catch (err) {
+          console.error('Login.php error:', err.message);
+          return respond(res, 500, 'Login error');
+        }
       })();
     }
     case 'SaveMap.php': {
@@ -735,27 +809,6 @@ case 'ViewCaptures.php': {
         }
       })();
     }
-    case 'Login.php': {
-      if (method === 'HEAD') return respond(res, 204, '');
-      if (method !== 'POST') return respond(res, 405, '');
-      return (async () => {
-        try {
-          const name = typeof fields.name === 'string' ? fields.name.trim() : '';
-          const password = typeof fields.password === 'string' ? fields.password : '';
-          const store = await loadAuthStore();
-          const user = store.users[name.toLowerCase()];
-          if (!user) return respond(res, 200, 'Username does not exist');
-          if (!verifyPassword(password, user.passwordHash)) return respond(res, 200, 'Password is incorrect');
-          const token = crypto.randomBytes(24).toString('hex');
-          store.sessions[token] = { username: user.username, updatedAt: Date.now() };
-          await saveAuthStore(store);
-          return respond(res, 200, buildLoginDone(user.username, token, getUserStats(store, user.username)));
-        } catch (err) {
-          console.error('Login.php error:', err.message);
-          return respond(res, 500, 'Login error');
-        }
-      })();
-    }
     case 'Session.php': {
       return (async () => {
         try {
@@ -783,82 +836,6 @@ case 'ViewCaptures.php': {
         } catch (err) {
           console.error('GetXP.php error:', err.message);
           return respond(res, 200, 'Login Done|0|0|0|0|0');
-        }
-      })();
-    }
-    case 'SearchPlayer.php': {
-      if (method === 'HEAD') return respond(res, 204, '');
-      if (method !== 'POST') return respond(res, 405, '');
-      return (async () => {
-        try {
-          const rawQuery = typeof fields.name === 'string'
-            ? fields.name
-            : (typeof fields.search === 'string' ? fields.search : (typeof fields.query === 'string' ? fields.query : ''));
-          const q = rawQuery.trim().toLowerCase();
-          const store = await loadAuthStore();
-          const localMatches = Object.values(store.users || {})
-            .filter(u => u && u.username && (!q || String(u.username).toLowerCase().includes(q)))
-            .map(u => {
-              const st = getCo2UserStats(store, u.username);
-              return [u.username, st.xp, st.kills, st.deaths].join('|');
-            });
-
-          if (typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
-            try {
-              const officialRes = await officialText('SearchPlayer.php', fields);
-              if (officialRes && officialRes.trim()) {
-                return respond(res, 200, officialRes);
-              }
-            } catch (_) {}
-          }
-
-          return respond(res, 200, localMatches.join('\n'));
-        } catch (err) {
-          console.error('SearchPlayer.php error:', err.message);
-          return respond(res, 200, '');
-        }
-      })();
-    }
-    case 'GetUserInfo.php': {
-      if (method === 'HEAD') return respond(res, 204, '');
-      if (method !== 'POST') return respond(res, 405, '');
-      return (async () => {
-        try {
-          const store = await loadAuthStore();
-          const sessions = Object.values(store.sessions || {})
-            .filter(s => s && s.username && !/^guest\d*$/i.test(String(s.username).trim()))
-            .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-          const users = Object.values(store.users || {})
-            .filter(u => u && u.username && !/^guest\d*$/i.test(String(u.username).trim()));
-
-          const requested = [fields.name, fields.username, fields.user, fields.player, fields.target]
-            .find(v => typeof v === 'string' && v.trim().length > 0 && !/^guest\d*$/i.test(v.trim()))?.trim() || '';
-
-          let targetUser = requested;
-          if (!targetUser && sessions.length > 0) targetUser = sessions[0].username;
-          if (!targetUser && users.length > 0) targetUser = users[0].username;
-          if (!targetUser) targetUser = 'Player';
-
-          const st = typeof getCo2UserStats === 'function'
-            ? getCo2UserStats(store, targetUser)
-            : { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
-          const num = v => {
-            const n = Number(v);
-            return Number.isFinite(n) && !Number.isNaN(n) ? String(Math.trunc(n)) : '0';
-          };
-          const token = typeof fields.token === 'string' && fields.token.trim() ? fields.token.trim() : '1';
-
-          return respond(res, 200, [
-            'Login Done', '1', 'player', targetUser, '0',
-            num(st.kills), num(st.deaths), num(st.xp),
-            'IT', 'EU', 'false', 'false', '0',
-            '0', '0', '0',
-            num(st.pp), num(st.zp), num(st.sp), num(st.vp),
-            token
-          ].join('|'));
-        } catch (err) {
-          console.error('GetUserInfo.php error:', err.message);
-          return respond(res, 200, 'Login Done|1|player|Player|0|0|0|0|IT|EU|false|false|0|0|0|0|0|0|0|0|1');
         }
       })();
     }
@@ -952,65 +929,6 @@ case 'ViewCaptures.php': {
         } catch (err) {
           console.error('GetUserInfo.php error:', err.message);
           return respond(res, 200, 'Login Done|1|player|player|0|0|0|0|IT|EU|false|false|0|0|0|0|0|0|0|0|0');
-        }
-      })();
-    }
-    case 'SearchPlayer.php': {
-      if (method === 'HEAD') return respond(res, 204, '');
-      if (method !== 'POST') return respond(res, 405, '');
-      return (async () => {
-        try {
-          const rawQuery = typeof fields.name === 'string'
-            ? fields.name
-            : (typeof fields.search === 'string' ? fields.search : (typeof fields.query === 'string' ? fields.query : ''));
-          const q = rawQuery.trim().toLowerCase();
-          const store = await loadAuthStore();
-          const localMatches = Object.values(store.users || {})
-            .filter(u => u && u.username && (!q || String(u.username).toLowerCase().includes(q)))
-            .map(u => {
-              const st = getCo2UserStats(store, u.username);
-              return [u.username, st.xp, st.kills, st.deaths].join('|');
-            });
-
-          if (typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
-            try {
-              const officialRes = await officialText('SearchPlayer.php', fields);
-              if (officialRes && officialRes.trim()) {
-                return respond(res, 200, officialRes);
-              }
-            } catch (_) {}
-          }
-
-          return respond(res, 200, localMatches.join('\n'));
-        } catch (err) {
-          console.error('SearchPlayer.php error:', err.message);
-          return respond(res, 200, '');
-        }
-      })();
-    }
-    case 'GetUserInfo.php': {
-      if (method === 'HEAD') return respond(res, 204, '');
-      if (method !== 'POST') return respond(res, 405, '');
-      return (async () => {
-        try {
-          const store = await loadAuthStore();
-          const rawName = typeof fields.name === 'string'
-            ? fields.name.trim()
-            : (typeof fields.username === 'string' ? fields.username.trim() : '');
-          const token = typeof fields.token === 'string' ? fields.token.trim() : '';
-          let targetUser = rawName;
-          if (!targetUser && token && store.sessions && store.sessions[token]) {
-            targetUser = store.sessions[token].username || '';
-          }
-          const key = String(targetUser || '').toLowerCase();
-          const foundUser = key && store.users && store.users[key] ? store.users[key].username : (targetUser || 'Player');
-          const st = typeof getCo2UserStats === 'function'
-            ? getCo2UserStats(store, foundUser)
-            : { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
-          return respond(res, 200, ['Login Done', '1', 'player', foundUser, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp].join('|'));
-        } catch (err) {
-          console.error('GetUserInfo.php error:', err.message);
-          return respond(res, 200, 'Login Done|1|player|Player||48|16|6500|IT|EU|false|false||0|0|0|15|15|15|15');
         }
       })();
     }
