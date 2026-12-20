@@ -49117,20 +49117,24 @@ window.COMMUNITY_ORIGIN = "";
       try { window.resetP2PJoinState && window.resetP2PJoinState(); } catch (_e) {}
       this.OpenStatus('JOINING ROOM...');
       this.RoomInfoWindow.enabled = false;
-      window.joinPublicP2PRoom(room._publicP2PRoom).catch(error => {
+      let settled = false;
+      const guardTimer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
         this._joiningP2PRoom = false;
         this.CloseStatus();
-        try {
-          const key = 'co2_p2p_rejoin_fallback';
-          const now = Date.now();
-          const last = Number(sessionStorage.getItem(key) || '0');
-          if (location.search.includes('role=guest') && now - last > 15000) {
-            sessionStorage.setItem(key, String(now));
-            if (typeof window.returnToP2PHostMenu === 'function') { window.returnToP2PHostMenu(); return; }
-          }
-        } catch (_e) {}
-        this.Popup.OpenPopup('ROOM UNAVAILABLE', error.message || 'UNABLE TO JOIN THIS ROOM.');
-      });
+        this.Popup.OpenPopup('ROOM UNAVAILABLE', 'CONNECTION TIMED OUT. PLEASE TRY AGAIN.');
+      }, 15000);
+      Promise.resolve()
+        .then(() => window.joinPublicP2PRoom(room._publicP2PRoom))
+        .catch(error => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(guardTimer);
+          this._joiningP2PRoom = false;
+          this.CloseStatus();
+          this.Popup.OpenPopup('ROOM UNAVAILABLE', (error && error.message) || 'UNABLE TO JOIN THIS ROOM.');
+        });
   };
   const loadGuest = Account.prototype.LoadGuestInfo;
   Account.prototype.LoadGuestInfo = function () {
