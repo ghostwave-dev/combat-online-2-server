@@ -425,6 +425,7 @@ function buildLoginDone(username, token, stats) {
   return ['Login Done', '1', 'player', username, '', st.kills, st.deaths, st.xp, 'IT', 'EU', 'false', 'false', '', '0', '0', '0', st.pp, st.zp, st.sp, st.vp, token].join('|');
 }
 
+const userInfoCache = new Map();
 const rankingCache = new Map();
 const RANKING_TTL_MS = 10 * 60 * 1000;
 
@@ -877,8 +878,28 @@ case 'ViewCaptures.php': {
       if (method !== 'POST') return respond(res, 405, '');
       return (async () => {
         try {
+          const rawId = typeof fields.id === 'string' ? fields.id.trim() : String(fields.id || '').trim();
+          const hash = typeof fields.hash === 'string' ? fields.hash.trim() : '';
+          const cacheKey = rawId || hash;
+
+          if (rawId && typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
+            try {
+              const officialRes = await officialText('GetUserInfo.php', { id: rawId, hash });
+              if (officialRes && String(officialRes).trim() && !String(officialRes).startsWith('Login Done|')) {
+                userInfoCache.set(cacheKey, { value: String(officialRes).trim(), ts: Date.now() });
+                return respond(res, 200, String(officialRes).trim());
+              }
+            } catch (_) {}
+          }
+
+          if (cacheKey && userInfoCache.has(cacheKey)) {
+            const cached = userInfoCache.get(cacheKey);
+            if (cached && Date.now() - cached.ts <= RANKING_TTL_MS) {
+              return respond(res, 200, cached.value);
+            }
+          }
+
           const store = await loadAuthStore();
-          const rawId = typeof fields.id === 'string' ? fields.id.trim() : '';
           const token = typeof fields.token === 'string' ? fields.token.trim() : '';
           let targetUser = [fields.name, fields.username, fields.user, fields.player, fields.target]
             .find(v => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
@@ -892,40 +913,20 @@ case 'ViewCaptures.php': {
             if (byIdKey) targetUser = store.users[byIdKey].username;
           }
 
-          if (!targetUser && store.sessions) {
+          if (!targetUser && !rawId && store.sessions) {
             const latest = Object.values(store.sessions)
               .filter(s => s && s.username)
               .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
             if (latest) targetUser = latest.username;
           }
 
-          if (!targetUser && store.users) {
-            const firstKey = Object.keys(store.users)[0];
-            if (firstKey && store.users[firstKey]?.username) {
-              targetUser = store.users[firstKey].username;
-            }
+          if (!targetUser && rawId) {
+            return respond(res, 200, `${rawId}|${hash || '0'}|Player ${rawId}|Player|0|0|0|0|IT|unknown||`);
           }
 
-          const key = String(targetUser || '').toLowerCase();
-          if (key && rawId && store.users && store.users[key] && !store.users[key].id) {
-            store.users[key].id = rawId;
-            await saveAuthStore(store);
-          }
-
-          const foundUser = key && store.users && store.users[key] ? store.users[key].username : (targetUser || 'player');
-          const st = typeof getCo2UserStats === 'function'
-            ? getCo2UserStats(store, foundUser)
-            : { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
-          const num = v => String(Number.isFinite(Number(v)) ? Number(v) : 0);
-
-          return respond(res, 200, [
-            'Login Done', '1', 'player', foundUser, '0',
-            num(st.kills), num(st.deaths), num(st.xp),
-            'IT', 'EU', 'false', 'false', '0',
-            '0', '0', '0',
-            num(st.pp), num(st.zp), num(st.sp), num(st.vp),
-            token || '0'
-          ].join('|'));
+          const u = (store.users && store.users[targetUser]) || { username: targetUser || 'player' };
+          const st = getCo2UserStats(store, u.username);
+          return respond(res, 200, buildLoginDone(u.username, token || '0', st));
         } catch (err) {
           console.error('GetUserInfo.php error:', err.message);
           return respond(res, 200, 'Login Done|1|player|player|0|0|0|0|IT|EU|false|false|0|0|0|0|0|0|0|0|0');
