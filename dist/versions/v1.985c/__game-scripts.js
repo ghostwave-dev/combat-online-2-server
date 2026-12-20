@@ -50424,7 +50424,10 @@ walkRoot(window.pc?.app?.root);
     // 1) Fonte primaria: righe reali della scoreboard in-room
     const listeners = window.SmartFoxServer && SmartFoxServer.prototype && null;
     void listeners;
-    const apps = (pc && pc.Application && pc.Application._applications) || (app ? [app] : []);
+    const rawApps = pc && pc.Application && pc.Application._applications;
+    const apps = Array.isArray(rawApps)
+      ? rawApps
+      : (rawApps && typeof rawApps === 'object' ? Object.values(rawApps) : (app ? [app] : []));
     for (const a of apps) {
       const root = a && a.root;
       if (!root) continue;
