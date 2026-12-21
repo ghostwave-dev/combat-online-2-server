@@ -95,7 +95,7 @@ if(host&&worker){__co2InitWorkerAuth()}
    protected:protectedFlag==='1'
   }
  }
- if(typeof window!=="undefined"){window.addEventListener("pagehide",closePublishedRoom);window.addEventListener("beforeunload",closePublishedRoom)}
+ if(typeof window!=="undefined"){ let __co2CloseTimer=null; const __co2ScheduleClose=()=>{if(__co2CloseTimer)clearTimeout(__co2CloseTimer);__co2CloseTimer=setTimeout(()=>{__co2CloseTimer=null;closePublishedRoom()},4000)}; const __co2CancelClose=()=>{if(__co2CloseTimer){clearTimeout(__co2CloseTimer);__co2CloseTimer=null}if(host&&activeRoom)void publishRoom()}; window.addEventListener("pagehide",__co2ScheduleClose); window.addEventListener("beforeunload",__co2ScheduleClose); window.addEventListener("pageshow",__co2CancelClose); document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")__co2CancelClose()})}
  function closePublishedRoom(){
   if(publishTimer){clearInterval(publishTimer);publishTimer=null}
   for(const reservation of pendingJoins.values())clearTimeout(reservation.timer)
