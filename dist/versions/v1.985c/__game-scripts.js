@@ -50641,8 +50641,7 @@ walkRoot(window.pc?.app?.root);
         const mySfsName = String(this.SmartFoxServer && this.SmartFoxServer.sfs && this.SmartFoxServer.sfs.mySelf && this.SmartFoxServer.sfs.mySelf.name || '').trim();
         const isSelf = Boolean(
           (loggedName && targetName.toLowerCase() === loggedName.toLowerCase()) ||
-          (mySfsName && targetName.toLowerCase() === mySfsName.toLowerCase()) ||
-          (isGuestSlot && acc && acc.isLogged)
+          (mySfsName && targetName.toLowerCase() === mySfsName.toLowerCase())
         );
 
         const cc = normCc(country || flag || window.communityAccountCountry || (saved && saved.country));
