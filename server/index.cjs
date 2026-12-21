@@ -1213,6 +1213,50 @@ if (pathname.startsWith('/content/_PHP/')) {
       }
     })();
   }
+  if (pathname === '/api/maps/host') {
+    if (method === 'OPTIONS') return respond(res, 204, '');
+    if (method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
+    return (async () => {
+      try {
+        const rawBody = await readBody(req, 512 * 1024);
+        let body = {};
+        try { body = JSON.parse(rawBody || '{}'); } catch (_) {
+          return respond(res, 400, JSON.stringify({ ok: false, error: 'invalid_json' }), json);
+        }
+        const ticket = typeof body.ticket === 'string' ? body.ticket.trim() : '';
+        const authCheck = verifyEd25519Signature(ticket, { now: Date.now(), expectedScope: 'mp' });
+        if (!ticket || !authCheck || !authCheck.ok) {
+          return respond(res, 401, JSON.stringify({ ok: false, error: 'unauthorized' }), json);
+        }
+        const map = body.map || {};
+        const id = String(map.id || '').trim();
+        const name = String(map.name || map.MapName || id).trim();
+        const mode = String(map.mode || map.GameMode || 'DEATHMATCH').trim();
+        const settings = map.settings;
+        const objects = map.objects;
+        if (!id || !/^[A-Za-z0-9_-]{1,64}$/.test(id) ||
+            !settings || typeof settings !== 'object' || Array.isArray(settings) ||
+            !Array.isArray(objects) || objects.length > 2000) {
+          return respond(res, 400, JSON.stringify({ ok: false, error: 'invalid_map' }), json);
+        }
+        const capacity = Math.min(32, Math.max(2, parseInt(String(settings.MaxPlayers || '8'), 10) || 8));
+        arena.register({
+          id,
+          name: name.slice(0, 80),
+          mode: mode.slice(0, 32),
+          capacity,
+          author: String(authCheck.payload?.sub || 'Host').slice(0, 32),
+          preview: String(map.preview || '').slice(0, 64),
+          settings,
+          objects
+        });
+        return respond(res, 200, JSON.stringify({ ok: true, id }), json);
+      } catch (err) {
+        console.error('maps/host error:', err && err.message ? err.message : err);
+        return respond(res, 500, JSON.stringify({ ok: false, error: 'host_map_error' }), json);
+      }
+    })();
+  }
   if (pathname === '/api/rooms') return respond(res, 200, JSON.stringify(arena.list()), json);
   if (pathname === '/api/status') return respond(res, 200, JSON.stringify(arena.status()), json);
   if (pathname === '/') {
