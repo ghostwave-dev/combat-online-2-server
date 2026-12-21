@@ -21756,7 +21756,23 @@ SmartFoxServer.prototype.Login = function (_argument2002) {
   });
 };
 SmartFoxServer.prototype.onConnection = function (_argument2005) {
-  _argument2005.success ? (console.log("Connected to server!"), this.Login()) : (console.log("Connection failed: " + (_argument2005.errorMessage ? _argument2005.errorMessage + " (" + _argument2005.errorCode + ")" : "Is the server running at all?")), this.Menu.script.popup.OpenPopup("ERROR", "UNABLE TO CONNECT TO THIS SERVER."), this.Disconnect(false));
+  if (_argument2005.success) {
+    console.log("Connected to server!");
+    this.Login();
+    return;
+  }
+  const detail = _argument2005.errorMessage ? _argument2005.errorMessage + " (" + _argument2005.errorCode + ")" : "Is the server running at all?";
+  console.warn("[CO2][SFS] Connection failed:", detail, { mode: this.ConnectMode, ip: this.LastIp, mapId: this.Id });
+  try {
+    this.Menu && this.Menu.script && this.Menu.script.mainMenu && this.Menu.script.mainMenu.CloseStatus && this.Menu.script.mainMenu.CloseStatus();
+  } catch (_) {}
+  if ("CreateRoom" === this.ConnectMode && window.registerP2PMap && this.MapSettings && this.MapObjects) {
+    console.warn("[CO2][SFS] CreateRoom SFS2X unavailable; host P2P map is registered for map", this.Id);
+    this.Menu.script.popup.OpenPopup("HOST MODE", "SFS2X SERVER UNREACHABLE (" + (this.LastIp || "community") + "). ROOM CREATION COULD NOT COMPLETE VIA SFS2X.");
+  } else {
+    this.Menu.script.popup.OpenPopup("ERROR", "UNABLE TO CONNECT TO THIS SERVER.");
+  }
+  this.Disconnect(false);
 };
 SmartFoxServer.prototype.onConnectionLost = function (_argument2006) {
   console.log("Disconnection occurred; reason is: " + _argument2006.reason);
