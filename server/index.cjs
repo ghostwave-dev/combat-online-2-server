@@ -1175,8 +1175,8 @@ if (pathname.startsWith('/content/_PHP/')) {
     return api(arena, req.method, pathname.slice('/content/_PHP/'.length), fields, res);
   }
   if (pathname === '/api/auth/mp-ticket') {
-    if (method === 'OPTIONS') return respond(res, 204, '');
-    if (method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
+    if (req.method === 'OPTIONS') return respond(res, 204, '');
+    if (req.method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
     return (async () => {
       try {
         const rawBody = await readBody(req, 16384);
@@ -1201,8 +1201,8 @@ if (pathname.startsWith('/content/_PHP/')) {
     })();
   }
   if (pathname === '/api/maps/host') {
-    if (method === 'OPTIONS') return respond(res, 204, '');
-    if (method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
+    if (req.method === 'OPTIONS') return respond(res, 204, '');
+    if (req.method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
     return (async () => {
       try {
         const rawBody = await readBody(req, 512 * 1024);
