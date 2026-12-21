@@ -356,36 +356,23 @@ function normalizeInitialStats(username, raw) {
   };
 }
 function getUserStats(store, username) {
-  const key = String(username || '').toLowerCase();
+  // __co2GuestZeroGuard
+  const clean = String(username || '').trim();
+  if (!clean || /^guest\d*$/i.test(clean)) {
+    return { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
+  }
+  const key = clean.toLowerCase();
   const raw = (store && store.stats && store.stats[key]) || {};
   return normalizeInitialStats(username, raw);
 }
 
-
-let co2PgReady = false;
-async function ensureCo2AuthTable() {
-  if (typeof pgPool === 'undefined' || !pgPool || co2PgReady) return;
-  await pgPool.query(`
-    CREATE TABLE IF NOT EXISTS co2_auth_store (
-      id TEXT PRIMARY KEY,
-      payload JSONB NOT NULL,
-      updated_at BIGINT NOT NULL
-    )
-  `);
-  co2PgReady = true;
-}
-
-function normalizeCo2Store(raw) {
-  const payload = raw && raw.record ? raw.record : raw;
-  return {
-    users: payload && typeof payload.users === 'object' && payload.users ? payload.users : {},
-    sessions: payload && typeof payload.sessions === 'object' && payload.sessions ? payload.sessions : {},
-    stats: payload && typeof payload.stats === 'object' && payload.stats ? payload.stats : {}
-  };
-}
-
 function getCo2UserStats(store, username) {
-  const key = String(username || '').toLowerCase();
+  // __co2GuestZeroGuardCo2
+  const clean = String(username || '').trim();
+  if (!clean || /^guest\d*$/i.test(clean)) {
+    return { kills: '0', deaths: '0', xp: '0', pp: '0', zp: '0', sp: '0', vp: '0' };
+  }
+  const key = clean.toLowerCase();
   const raw = (store && store.stats && store.stats[key]) || {};
   return normalizeInitialStats(username, raw);
 }

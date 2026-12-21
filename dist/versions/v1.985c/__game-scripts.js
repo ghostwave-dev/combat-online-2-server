@@ -50293,7 +50293,7 @@ walkRoot(window.pc?.app?.root);
       if (typeof origLoadGuest === 'function') {
         Account.prototype.LoadGuestInfo = function () {
           const saved = readSession();
-          if (saved && saved.username && !window.__co2GuestOverride && typeof this.LoginProcess === 'function') {
+          if (saved && saved.username && !window.__co2GuestOverride && !window.__co2ForceGuestMode && typeof this.LoginProcess === 'function') {
             return;
           }
           return origLoadGuest.apply(this, arguments);
@@ -50804,4 +50804,50 @@ walkRoot(window.pc?.app?.root);
     if (installHooks()) clearInterval(timer);
   }, 250);
   setTimeout(() => clearInterval(timer), 30000);
+})();
+
+(function () {
+  if (window.__co2RealLogoutGuardV1) return;
+  window.__co2RealLogoutGuardV1 = true;
+
+  function purgeAuthState() {
+    window.__co2ForceGuestMode = true;
+    window.communityAccountName = '';
+    window.communityAccountCountry = '';
+    window.__co2ActiveUserInfo = null;
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (/auth|session|login|token|account|user/i.test(k) && /co2/i.test(k)) {
+          localStorage.removeItem(k);
+        }
+      }
+      localStorage.removeItem('co2_auth_session_v1');
+    } catch (_) {}
+    try { sessionStorage.clear(); } catch (_) {}
+  }
+
+  function wireLogoutButtons() {
+    const app = window.pc && pc.Application && pc.Application.getApplication && pc.Application.getApplication();
+    const rootUi = app && app.root && app.root.children && app.root.children[0] && app.root.children[0].children && app.root.children[0].children[1];
+    if (!rootUi || typeof rootUi.findByName !== 'function') return false;
+
+    const names = ['LogoutBtn', 'ProfileLobbyLogoutBtn', 'AccountLogoutBtn'];
+    let wired = 0;
+    for (const n of names) {
+      const btn = rootUi.findByName(n);
+      if (btn && btn.button && !btn.__co2LogoutWired) {
+        btn.__co2LogoutWired = true;
+        btn.button.on('click', function () {
+          purgeAuthState();
+        });
+        wired++;
+      }
+    }
+    return wired > 0;
+  }
+
+  const iv = setInterval(() => {
+    if (wireLogoutButtons()) clearInterval(iv);
+  }, 400);
+  setTimeout(() => clearInterval(iv), 30000);
 })();
