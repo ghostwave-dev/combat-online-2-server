@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {WebSocketServer, WebSocket} = require('ws');
 const {Arena} = require('./arena.cjs');
-const {issueMpTicket, verifyAndConsumeMpTicket} = require('./mp-ticket.cjs');
+const {issueMpTicket, verifyAndConsumeMpTicket, getPublicTicketKeyJwk} = require('./mp-ticket.cjs');
 const {maps} = require('./maps.cjs');
 const {publicOrigin} = require('./origin.cjs');
 
@@ -581,7 +581,6 @@ function api(arena, method, route, fields, res) {
         const tokenParam = typeof fields.token === 'string' ? fields.token.trim() : '';
         const isAutoResume = String(fields.auto || '') === '1' || String(fields.resume || '') === '1';
         const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-  if (arena && typeof arena === 'object') arena.verifyMpTicket = verifyAndConsumeMpTicket;
     
         try {
           const store = await loadAuthStore();
@@ -1185,6 +1184,9 @@ if (pathname.startsWith('/content/_PHP/')) {
     return respond(res, 200, JSON.stringify({game:'combat-online-2', infiniteRespawn:true}), json);
   }
   if (pathname === '/healthz') return respond(res, 200, JSON.stringify({ok:true, rooms:arena.rooms.size, players:arena.players}), json);
+  if (pathname === '/api/auth/mp-ticket-key') {
+    return respond(res, 200, JSON.stringify({ ok: true, jwk: getPublicTicketKeyJwk() }), json);
+  }
   if (pathname === '/api/auth/mp-ticket') {
     if (method === 'OPTIONS') return respond(res, 204, '');
     if (method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
@@ -1203,8 +1205,8 @@ if (pathname.startsWith('/content/_PHP/')) {
         if (!sess || !sessUser || age > SESSION_TTL_MS) {
           return respond(res, 401, JSON.stringify({ ok: false, error: 'invalid_session' }), json);
         }
-        const issued = issueMpTicket({ username: sessUser, kind: 'account', ttlMs: 60_000 });
-        return respond(res, 200, JSON.stringify({ ok: true, username: sessUser, kind: 'account', ...issued }), json);
+        const ticket = issueMpTicket({ username: sessUser, kind: 'account', scope: typeof parsed.scope === 'string' ? parsed.scope : 'mp', ttlSec: 60 });
+        return respond(res, 200, JSON.stringify({ ok: true, username: sessUser, kind: 'account', ticket, expiresInSec: 60 }), json);
       } catch (err) {
         console.error('mp-ticket error:', err && err.message ? err.message : err);
         return respond(res, 500, JSON.stringify({ ok: false, error: 'ticket_error' }), json);
@@ -1305,7 +1307,7 @@ function allowedOrigin(req, clientOrigin) {
 
 function createServer(options = {}) {
   const clientOrigin = publicOrigin(options.clientOrigin ?? process.env.CLIENT_ORIGIN, 'CLIENT_ORIGIN');
-  const arena = new Arena(options);
+  const arena = new Arena({...options, verifyMpTicket: options.verifyMpTicket ?? verifyAndConsumeMpTicket});
   const server = http.createServer((req, res) => {
     request(arena, req, res, clientOrigin).catch(error => {
       console.error('HTTP request failed', error.message);

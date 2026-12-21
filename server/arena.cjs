@@ -488,11 +488,12 @@ class Room {
 }
 
 class Arena {
-  constructor({roundSeconds, maxRooms = 24} = {}) {
+  constructor({roundSeconds, maxRooms = 24, verifyMpTicket = null} = {}) {
     this.nextId = this.nextRoom = 1;
     this.rooms = new Map();
     this.roundSeconds = roundSeconds;
     this.maxRooms = maxRooms;
+    this.verifyMpTicket = typeof verifyMpTicket === 'function' ? verifyMpTicket : null;
     this.peers = new Set();
     // Registro de mapas disponibles. Incluye los comunitarios y los del
     // servidor oficial cuando el cliente los descarga desde /content/_PHP.
@@ -556,29 +557,31 @@ class Arena {
     if (!this.peers.has(peer) || !isObject(packet)) return;
     if (!peer.user) {
       if (packet.t !== 'hello') return;
+      const authErr = reason => {
+        try { peer.send({t: 'auth_error', reason}); } catch (_) {}
+        this.disconnect(peer);
+      };
+      if (typeof this.verifyMpTicket !== 'function' || typeof packet.authTicket !== 'string' || !packet.authTicket) {
+        return authErr('Authentication required');
+      }
+      const verified = this.verifyMpTicket(packet.authTicket, {now});
+      if (!verified || !verified.ok || !verified.username) {
+        return authErr(verified?.reason || 'Invalid ticket');
+      }
+      const vName = String(verified.username).trim();
+      if (!/^[\p{L}\d_-]{2,16}$/u.test(vName)) {
+        return authErr('Invalid account identity');
+      }
+      const taken = [...this.peers].some(other => other.user?.name?.toLowerCase() === vName.toLowerCase());
+      if (taken) {
+        return authErr('Account already connected');
+      }
       if (peer.allowClientIdentity && typeof packet.banIdentity === 'string' &&
           /^[a-f0-9]{32}$/i.test(packet.banIdentity)) {
         peer.identities.add('room-client:' + packet.banIdentity.toLowerCase());
       }
       const id = this.nextId++;
-      let name = typeof packet.name === 'string' ? packet.name.trim() : '';
-      if (!/^[\p{L}\d_-]{2,16}$/u.test(name) || name in Object.prototype || /^(guest|admin|moderator|nadgames|server|system)/i.test(name)
-          || [...this.peers].some(other => other.user?.name.toLowerCase() === name.toLowerCase())) name = 'Guest' + id;
-      let authenticated = false;
-      let kind = 'guest';
-      if (typeof packet.authTicket === 'string' && typeof this.verifyMpTicket === 'function') {
-        const verified = this.verifyMpTicket(packet.authTicket, { now });
-        if (verified && verified.ok && verified.username) {
-          const vName = String(verified.username).trim();
-          const taken = [...this.peers].some(other => other !== peer && other.user?.name?.toLowerCase() === vName.toLowerCase());
-          if (!taken && /^[\p{L}\d_-]{2,16}$/u.test(vName)) {
-            name = vName;
-            authenticated = true;
-            kind = verified.kind === 'account' ? 'account' : 'guest';
-          }
-        }
-      }
-      peer.user = {id, name, authenticated, kind, vars: {}};
+      peer.user = {id, name: vName, authenticated: true, kind: 'account', vars: {}};
       return peer.send({t: 'welcome', user: peer.user, rooms: this.list()});
     }
     if (peer.room) return peer.room.message(peer, packet, now);

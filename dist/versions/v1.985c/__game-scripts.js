@@ -48812,7 +48812,7 @@ window.COMMUNITY_ORIGIN = "";
         }
         this.communityP2PJoinTimer = null;
         try { this.CloseStatus && this.CloseStatus(); } catch (_){} try { clearTimeout(this._pkJoinStatusTimer); this._pkJoinStatusTimer = setTimeout(() => { try { this.CloseStatus && this.CloseStatus(); } catch (_) {} }, 6000); } catch (_){}
-        if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { window._communityConnection.send({t:'hello', name:''}); } window._communityConnection.send({t:'join', id:numId}); } else if (typeof window.PeerSocket === 'function') { const ps = new window.PeerSocket(); ps._fb?.(); ps.send(JSON.stringify({t:'hello', name:''})); ps.send(JSON.stringify({t:'join', id:numId})); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
+        if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { const t = window.__co2MpTicket || ''; if (!t) return; window._communityConnection.send({t:'hello', authTicket:t}); } window._communityConnection.send({t:'join', id:numId}); } else if (typeof window.PeerSocket === 'function') { const ps = new window.PeerSocket(); ps._fb?.(); const t = window.__co2MpTicket || ''; if (!t) return; ps.send(JSON.stringify({t:'hello', authTicket:t})); ps.send(JSON.stringify({t:'join', id:numId})); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
       };
       this.communityP2PJoinTimer = setTimeout(tick, 0);
     };
@@ -48850,7 +48850,7 @@ window.COMMUNITY_ORIGIN = "";
           }
           this.communityP2PJoinTimer = null;
           try { this.CloseStatus && this.CloseStatus(); } catch (_){} try { clearTimeout(this._pkJoinStatusTimer); this._pkJoinStatusTimer = setTimeout(() => { try { this.CloseStatus && this.CloseStatus(); } catch (_) {} }, 6000); } catch (_){}
-          if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { window._communityConnection.send({t:'hello', name:''}); } window._communityConnection.send({t:'join', id:numId}); } else if (typeof window.PeerSocket === 'function') { const ps = new window.PeerSocket(); ps._fb?.(); ps.send(JSON.stringify({t:'hello', name:''})); ps.send(JSON.stringify({t:'join', id:numId})); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
+          if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { const t = window.__co2MpTicket || ''; if (!t) return; window._communityConnection.send({t:'hello', authTicket:t}); } window._communityConnection.send({t:'join', id:numId}); } else if (typeof window.PeerSocket === 'function') { const ps = new window.PeerSocket(); ps._fb?.(); const t = window.__co2MpTicket || ''; if (!t) return; ps.send(JSON.stringify({t:'hello', authTicket:t})); ps.send(JSON.stringify({t:'join', id:numId})); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
         };
         this.communityP2PJoinTimer = setTimeout(tick, 0);
       };
@@ -50229,6 +50229,7 @@ walkRoot(window.pc?.app?.root);
   const STORAGE_KEY = 'co2_auth_session_v1';
   const COOKIE_NAME = 'co2_auth_session';
 
+  const LOGOUT_FLAG = 'co2_logout_manual_v1';
   function readSession() {
     try {
       if (sessionStorage.getItem(LOGOUT_FLAG) === '1') return null;
@@ -50241,7 +50242,18 @@ walkRoot(window.pc?.app?.root);
         if (parsed && parsed.username) cookieSess = parsed;
       }
     } catch (_) {}
-    if (!cookieSess) return null;
+    if (!cookieSess) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.username) {
+            return { username: parsed.username, token: parsed.token || '', ts: parsed.ts || 0 };
+          }
+        }
+      } catch (_) {}
+      return null;
+    }
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
@@ -50277,7 +50289,6 @@ walkRoot(window.pc?.app?.root);
     try { if (sess && sess.username) { window.communityAccountName = sess.username; localStorage.setItem('communityName', sess.username); } } catch (_) {}
     return writeSession(sess);
   };
-  const LOGOUT_FLAG = 'co2_logout_manual_v1';
   window.co2ClearSession = function () {
     try { sessionStorage.setItem(LOGOUT_FLAG, '1'); } catch (_) {}
     try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
