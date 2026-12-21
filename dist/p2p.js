@@ -46,7 +46,7 @@
   }
  }
  const autoRoom=params.get('room')
- if(guest&&/^[1-9]\d{0,11}$/.test(autoRoom||''))window.communityP2PRoomId=autoRoom
+ const __co2SkipAutoRoom = (() => { try { return sessionStorage.getItem('co2_skip_autoroom_v1') === '1' || Boolean(localStorage.getItem('co2_auth_session_v1')); } catch (_) { return false; } })();if(guest&&!__co2SkipAutoRoom&&/^[1-9]\d{0,11}$/.test(autoRoom||''))window.communityP2PRoomId=autoRoom
  const links=new Map(),pendingJoins=new Map()
  const fragmentSize=4000,maxRelayPacket=4*1024*1024,maxRelayQueue=8*1024*1024
  let fragmentSequence=0
@@ -443,3 +443,14 @@ if(host&&worker){__co2InitWorkerAuth()}
  if(host)window.addEventListener('pagehide',closePublishedRoom,{once:true})
  setTimeout(()=>{if(!ready)stop()},45000)
 })()
+
+window.clearP2PRoomUrl = () => {
+  try { sessionStorage.setItem("co2_skip_autoroom_v1", "1"); } catch (_) {}
+  try {
+    const u = new URL(location.href);
+    u.searchParams.delete("room");
+    if (u.searchParams.get("role") === "guest") u.searchParams.set("role", "host");
+    u.hash = "";
+    history.replaceState(null, "", u.pathname + (u.search ? u.search : ""));
+  } catch (_) {}
+};
