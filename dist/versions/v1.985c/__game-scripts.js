@@ -24575,7 +24575,10 @@ GameController.prototype.GetUserInfo = function (_argument2276, _argument2277) {
         _value2854 = _value2846[7],
         _value2855 = _value2846[8],
         _value2856 = _value2846[9];
-      _value2844.LastPlayerSelected = _value2849;
+      _value2844.LastPlayerSelected = (_value2844.__co2ClickName || _value2849);
+        if (_value2844.__co2ClickName && _value2849 && _value2844.__co2ClickName.toLowerCase() !== String(_value2849).toLowerCase()) {
+          _value2849 = _value2844.__co2ClickName;
+        }
       _argument2277 && (_value2848 = _argument2277);
       _value2844.OpenUserInfo(_value2847, _value2848, _value2849, _value2850, _value2851, _value2852, _value2853, _value2854, _value2855, _value2856, false);
     } else _value2844.CloseStatus();
@@ -50710,4 +50713,95 @@ walkRoot(window.pc?.app?.root);
     wrapped.__co2TargetSafe = true;
     GameController.prototype.OpenUserInfo = wrapped;
   }, 200);
+})();
+
+(function () {
+  if (window.__co2RoomIdentityGuardV1) return;
+  window.__co2RoomIdentityGuardV1 = true;
+
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  const roomRoster = (window.__co2RoomRoster = window.__co2RoomRoster || new Map());
+
+  function getAuthName() {
+    try {
+      const raw = localStorage.getItem('co2_auth_session_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.username) return String(parsed.username).trim();
+      }
+    } catch (_) {}
+    return String(window.communityAccountName || '').trim();
+  }
+
+  function installHooks() {
+    const gcProto = (typeof GameController !== 'undefined' && GameController.prototype) || null;
+    if (!gcProto) return false;
+
+    if (typeof gcProto.GetUserInfo === 'function' && !gcProto.GetUserInfo.__co2RoomGuard) {
+      const origGet = gcProto.GetUserInfo;
+      gcProto.GetUserInfo = function (id, fallbackName) {
+        const key = String(id ?? '').trim();
+        const known = roomRoster.get(key) || roomRoster.get(norm(fallbackName));
+        window.__co2LastRequestedUserInfo = {
+          id: key,
+          name: (known && known.name) || String(fallbackName || '').trim(),
+          ts: Date.now()
+        };
+        return origGet.apply(this, arguments);
+      };
+      gcProto.GetUserInfo.__co2RoomGuard = true;
+    }
+
+    if (typeof gcProto.OpenUserInfo === 'function' && !gcProto.OpenUserInfo.__co2RoomGuard) {
+      const origOpen = gcProto.OpenUserInfo;
+      gcProto.OpenUserInfo = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
+        const authName = getAuthName();
+        const pending = window.__co2LastRequestedUserInfo;
+        const freshPending = pending && (Date.now() - pending.ts) < 4000 ? pending : null;
+        const resolvedName = String(name || (freshPending && freshPending.name) || '').trim();
+        const isSelf = Boolean(authName && resolvedName && norm(authName) === norm(resolvedName));
+
+        // Registra il target reale solo se non è un rimbalzo del profilo locale su un altro player
+        if (resolvedName && freshPending && freshPending.id) {
+          roomRoster.set(freshPending.id, { name: resolvedName, ts: Date.now() });
+        }
+
+        const out = origOpen.call(
+          this,
+          avatarUrl,
+          avatarId,
+          resolvedName || name,
+          rank,
+          kills,
+          deaths,
+          xp,
+          country,
+          clan,
+          flag,
+          extra
+        );
+
+        try {
+          const win = this.UserInfoWindow;
+          if (win && typeof win.findByName === 'function') {
+            for (const btnName of ['SpectateBtn', 'SpectatePlayerBtn', 'SpectateButton']) {
+              const btn = win.findByName(btnName);
+              if (btn) btn.enabled = !isSelf;
+            }
+          }
+        } catch (_) {}
+
+        window.__co2ActiveUserInfo = { name: resolvedName, isSelf, ts: Date.now() };
+        return out;
+      };
+      gcProto.OpenUserInfo.__co2RoomGuard = true;
+    }
+
+    return true;
+  }
+
+  const timer = setInterval(() => {
+    if (installHooks()) clearInterval(timer);
+  }, 250);
+  setTimeout(() => clearInterval(timer), 30000);
 })();
