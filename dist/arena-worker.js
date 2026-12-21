@@ -572,7 +572,7 @@ class Arena {
   }
 
   list() { return [...this.rooms.values()].map(room => room.listing()); }
-  get players() { return [...this.rooms.values()].reduce((total, room) => total + [...room.members.values()].filter(p => p?.user?.vars?.TeamName !== 'Spectator').length, 0); }
+  get players() { return [...this.rooms.values()].reduce((total, room) => total + room.members.size, 0); }
   status() {
     const standings = [];
     for (const room of this.rooms.values()) {
