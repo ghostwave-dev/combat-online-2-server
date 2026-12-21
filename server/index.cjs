@@ -1165,32 +1165,31 @@ function request(arena, req, res, clientOrigin) {
 }
 if (pathname.startsWith('/content/_PHP/')) {
     if (!['GET','HEAD','POST'].includes(req.method)) return respond(res, 405, '');
-    let fields;
-    try {
-      let preCaptureBuf = null;
-  if (pathname.endsWith('/UploadGameCapture.php')) {
-    preCaptureBuf = await new Promise((resolve) => {
-      const chunks = [];
-      let total = 0;
-      req.on('data', (c) => {
-        total += c.length;
-        if (total <= 1600000) chunks.push(c);
-      });
-      req.on('end', () => resolve(Buffer.concat(chunks)));
-      req.on('error', () => resolve(null));
-    });
-  }
-      fields = await params(req, url, (pathname.endsWith('/SaveMap.php') || pathname.endsWith('/UploadGameCapture.php')) ? MAX_MAP_UPLOAD_BYTES : 8192);
-      if (preCaptureBuf && preCaptureBuf.length > 100) {
-    if (!fields || typeof fields !== 'object') fields = {};
-    const soi = preCaptureBuf.indexOf(Buffer.from([0xff, 0xd8]));
-    fields._rawJpegBuf = soi >= 0 ? preCaptureBuf.subarray(soi) : preCaptureBuf;
-  }
+    const maxUploadBytes = (pathname.endsWith('/SaveMap.php') || pathname.endsWith('/UploadGameCapture.php')) ? MAX_MAP_UPLOAD_BYTES : 8192;
+    const capturePromise = pathname.endsWith('/UploadGameCapture.php')
+      ? new Promise((resolve) => {
+          const chunks = [];
+          let total = 0;
+          req.on('data', (c) => {
+            total += c.length;
+            if (total <= 1600000) chunks.push(c);
+          });
+          req.on('end', () => resolve(Buffer.concat(chunks)));
+          req.on('error', () => resolve(null));
+        })
+      : Promise.resolve(null);
 
-    } catch (error) {
-      return respond(res, error instanceof RangeError ? 413 : 400, 'Invalid request');
-    }
-    return api(arena, req.method, pathname.slice('/content/_PHP/'.length), fields, res);
+    return capturePromise
+      .then(async (preCaptureBuf) => {
+        let fields = await params(req, url, maxUploadBytes);
+        if (preCaptureBuf && preCaptureBuf.length > 100) {
+          if (!fields || typeof fields !== 'object') fields = {};
+          const soi = preCaptureBuf.indexOf(Buffer.from([0xff, 0xd8]));
+          fields._rawJpegBuf = soi >= 0 ? preCaptureBuf.subarray(soi) : preCaptureBuf;
+        }
+        return api(arena, req.method, pathname.slice('/content/_PHP/'.length), fields, res);
+      })
+      .catch((error) => respond(res, error instanceof RangeError ? 413 : 400, 'Invalid request'));
   }
   if (pathname === '/api/auth/mp-ticket') {
     if (req.method === 'OPTIONS') return respond(res, 204, '');
