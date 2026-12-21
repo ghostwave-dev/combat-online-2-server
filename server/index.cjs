@@ -379,10 +379,15 @@ function getCo2UserStats(store, username) {
 
 async function loadAuthStore() {
   if (typeof pgPool !== 'undefined' && pgPool) {
-    await ensureCo2AuthTable();
-    const res = await pgPool.query('SELECT payload FROM co2_auth_store WHERE id = $1', ['main']);
-    if (res.rows.length > 0) return normalizeCo2Store(res.rows[0].payload);
-    return { users: {}, sessions: {}, stats: {} };
+    try {
+      await ensureCo2AuthTable();
+      const res = await pgPool.query('SELECT payload FROM co2_auth_store WHERE id = $1', ['main']);
+      if (res.rows.length > 0) return normalizeCo2Store(res.rows[0].payload);
+      return normalizeCo2Store(memoryAuthStore);
+    } catch (err) {
+      console.error('loadAuthStore pg fallback:', err && err.message ? err.message : err);
+      return normalizeCo2Store(memoryAuthStore);
+    }
   }
   const url = process.env.AUTH_STORE_URL;
   if (!url) return normalizeCo2Store(memoryAuthStore);
