@@ -1023,7 +1023,7 @@ case 'ViewCaptures.php': {
             .find(v => typeof v === 'string' && v.trim().length > 0)?.trim() || '';
           const cacheKey = [rawId.toLowerCase(), reqName.toLowerCase(), hash].filter(Boolean).join('|');
 
-          if (rawId && typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
+          if (!reqName && rawId && typeof officialAvailable === 'function' && officialAvailable() && typeof officialText === 'function') {
             try {
               const officialRes = await officialText('GetUserInfo.php', { id: rawId, hash });
               if (officialRes && String(officialRes).trim() && !String(officialRes).startsWith('Login Done|')) {
@@ -1070,15 +1070,31 @@ case 'ViewCaptures.php': {
             const matchedKey = Object.keys(store.users || {}).find(k => k.toLowerCase() === targetLower);
             if (!matchedKey && rawId) {
               const cc = detectCountryCode(req);
+              const displayName = reqName || `Player ${rawId}`;
               return respond(
                 res,
                 200,
-                `${rawId}|${hash || '0'}|Player ${rawId}|Player|0|0|0|0|${cc}|unknown||`
+                `${rawId}|${hash || '0'}|${displayName}|Player|0|0|0|0|${cc}|unknown||`
               );
             }
             const u = (matchedKey && store.users[matchedKey]) || { username: targetUser };
             const st = getCo2UserStats(store, u.username);
-            return respond(res, 200, buildLoginDone(u.username, token || '0', st, detectCountryCode(req)));
+            const cc = detectCountryCode(req);
+            // GetUserInfo.php must return the profile tuple consumed by GameController.OpenUserInfo:
+            // id | avatar | username | rank | kills | deaths | xp | country | clan | flag
+            const profile = [
+              rawId || '0',
+              '',
+              u.username || targetUser,
+              'Player',
+              st.kills,
+              st.deaths,
+              st.xp,
+              cc,
+              '',
+              ''
+            ].join('|');
+            return respond(res, 200, profile);
         } catch (err) {
           console.error('GetUserInfo.php error:', err.message);
           return respond(res, 200, 'Login Done|1|player|player|0|0|0|0|IT|EU|false|false|0|0|0|0|0|0|0|0|0');

@@ -20950,7 +20950,7 @@ SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argum
     this.Menu.script.mainMenu.StartDisableButtons();
     let _value2165 = 0;
     _argument1929.containsVariable("Id") && "string" === _argument1929.getVariable("Id").type && _argument1929.getVariable("Id").value && (_value2165 = _argument1929.getVariable("Id").value);
-    0 !== _value2165 ? this.GameController.GetUserInfo(_value2165, _value2159) : (this.GameController.OpenUserInfo(0, "", _argument1929.name, "Player", 0, 0, 0, _value2160, "", "", true), this.GameController.LastPlayerSelected = _argument1929.name);
+    0 !== _value2165 ? this.GameController.GetUserInfo(_value2165, _value2159, _argument1929.name) : (this.GameController.OpenUserInfo(0, "", _argument1929.name, "Player", 0, 0, 0, _value2160, "", "", true), this.GameController.LastPlayerSelected = _argument1929.name);
   }.bind(this));
 };
 SmartFoxServer.prototype.LoadPlayerList = function () {
@@ -24555,13 +24555,14 @@ GameController.prototype.CloseStatus = function () {
   this.StatusWindow.enabled = false;
   this.StatusClose.enabled = false;
 };
-GameController.prototype.GetUserInfo = function (_argument2276, _argument2277) {
+GameController.prototype.GetUserInfo = function (_argument2276, _argument2277, _co2TargetName) {
   this.OpenStatus("loading user data..");
   let _value2844 = this;
   var _value2845 = MD5(_argument2276 + secret_key);
   pc.http.post("/content/_PHP/GetUserInfo.php", {
     id: _argument2276,
-    hash: _value2845
+    hash: _value2845,
+    name: _co2TargetName || ""
   }, function (_argument2278, _argument2279) {
     if (_argument2279) {
       var _value2846 = _argument2279.split("|"[0]);
