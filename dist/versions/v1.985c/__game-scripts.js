@@ -50648,8 +50648,14 @@ walkRoot(window.pc?.app?.root);
         if (targetName && cc) countryMap.set(targetName.toLowerCase(), cc);
         if (isSelf && loggedName && cc) countryMap.set(loggedName.toLowerCase(), cc);
 
-        if (isSelf && acc && acc.isLogged) {
-          name = acc.username || loggedName;
+        const accName = String(acc && acc.username || '').trim();
+        const accMatchesTarget = Boolean(
+          accName && targetName &&
+          accName.toLowerCase() === targetName.toLowerCase()
+        );
+
+        if (isSelf && acc && acc.isLogged && accMatchesTarget) {
+          name = acc.username;
           if (!(Number(kills) > 0) && Number(acc.kills) > 0) kills = acc.kills;
           if (!(Number(deaths) > 0) && Number(acc.deaths) > 0) deaths = acc.deaths;
           if (!(Number(xp) > 0) && Number(acc.xp) > 0) xp = acc.xp;
