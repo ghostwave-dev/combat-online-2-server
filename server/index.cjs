@@ -303,7 +303,6 @@ function verifyPassword(password, stored) {
   return keyBuf.length === derived.length && crypto.timingSafeEqual(keyBuf, derived);
 }
 
-
 const pgPool = process.env.DATABASE_URL
   ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } })
   : null;
@@ -389,6 +388,16 @@ async function ensureCo2AuthTable() {
     )
   `);
   co2AuthTableEnsured = true;
+}
+
+function normalizeCo2Store(raw) {
+  const s = (raw && typeof raw === 'object') ? raw : {};
+  return {
+    ...s,
+    users: (s.users && typeof s.users === 'object') ? s.users : {},
+    sessions: (s.sessions && typeof s.sessions === 'object') ? s.sessions : {},
+    stats: (s.stats && typeof s.stats === 'object') ? s.stats : {}
+  };
 }
 
 async function loadAuthStore() {
