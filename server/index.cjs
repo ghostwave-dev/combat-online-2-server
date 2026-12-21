@@ -1038,7 +1038,9 @@ case 'ViewCaptures.php': {
           if (cacheKey && userInfoCache.has(cacheKey)) {
             const cached = userInfoCache.get(cacheKey);
             if (cached && Date.now() - cached.ts <= RANKING_TTL_MS) {
-              return respond(res, 200, cached.value);
+              const parts = String(cached.value || '').split('|');
+              const looksZero = parts.length >= 7 && parts[4] === '0' && parts[5] === '0' && parts[6] === '0';
+              if (!looksZero) return respond(res, 200, cached.value);
             }
           }
 
