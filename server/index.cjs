@@ -1127,7 +1127,7 @@ async function readBody(req, maxBytes = 65536) {
   });
 }
 
-function request(arena, req, res, clientOrigin) {
+async function request(arena, req, res, clientOrigin) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   let url, pathname;
