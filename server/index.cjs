@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {WebSocketServer, WebSocket} = require('ws');
 const {Arena} = require('./arena.cjs');
+const {issueMpTicket, verifyAndConsumeMpTicket} = require('./mp-ticket.cjs');
 const {maps} = require('./maps.cjs');
 const {publicOrigin} = require('./origin.cjs');
 
@@ -580,6 +581,7 @@ function api(arena, method, route, fields, res) {
         const tokenParam = typeof fields.token === 'string' ? fields.token.trim() : '';
         const isAutoResume = String(fields.auto || '') === '1' || String(fields.resume || '') === '1';
         const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+  if (arena && typeof arena === 'object') arena.verifyMpTicket = verifyAndConsumeMpTicket;
     
         try {
           const store = await loadAuthStore();
@@ -1062,7 +1064,7 @@ case 'ViewCaptures.php': {
               return respond(
                 res,
                 200,
-                `${rawId || '0'}|${hash || '0'}|${guestLabel}|Guest|0|0|0|0|${cc}|Guest||`
+                [rawId || '0', '', guestLabel, 'Guest', 0, 0, 0, cc, '', ''].join('|')
               );
             }
 
@@ -1074,7 +1076,7 @@ case 'ViewCaptures.php': {
               return respond(
                 res,
                 200,
-                `${rawId}|${hash || '0'}|${displayName}|Player|0|0|0|0|${cc}|unknown||`
+                [rawId || '0', '', displayName, 'Player', 0, 0, 0, cc, '', ''].join('|')
               );
             }
             const u = (matchedKey && store.users[matchedKey]) || { username: targetUser };
@@ -1181,6 +1183,32 @@ if (pathname.startsWith('/content/_PHP/')) {
     return respond(res, 200, JSON.stringify({game:'combat-online-2', infiniteRespawn:true}), json);
   }
   if (pathname === '/healthz') return respond(res, 200, JSON.stringify({ok:true, rooms:arena.rooms.size, players:arena.players}), json);
+  if (pathname === '/api/auth/mp-ticket') {
+    if (method === 'OPTIONS') return respond(res, 204, '');
+    if (method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
+    return (async () => {
+      try {
+        const rawBody = await readBody(req, 16384);
+        let parsed = {};
+        try { parsed = JSON.parse(rawBody || '{}'); } catch (_) {}
+        const token = typeof parsed.token === 'string' ? parsed.token.trim() : '';
+        if (!token) return respond(res, 401, JSON.stringify({ ok: false, error: 'missing_token' }), json);
+        const store = await loadAuthStore();
+        const sess = store.sessions && store.sessions[token];
+        const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+        const age = sess ? (Date.now() - Number(sess.updatedAt || 0)) : Infinity;
+        const sessUser = sess ? String(sess.username || '').trim() : '';
+        if (!sess || !sessUser || age > SESSION_TTL_MS) {
+          return respond(res, 401, JSON.stringify({ ok: false, error: 'invalid_session' }), json);
+        }
+        const issued = issueMpTicket({ username: sessUser, kind: 'account', ttlMs: 60_000 });
+        return respond(res, 200, JSON.stringify({ ok: true, username: sessUser, kind: 'account', ...issued }), json);
+      } catch (err) {
+        console.error('mp-ticket error:', err && err.message ? err.message : err);
+        return respond(res, 500, JSON.stringify({ ok: false, error: 'ticket_error' }), json);
+      }
+    })();
+  }
   if (pathname === '/api/rooms') return respond(res, 200, JSON.stringify(arena.list()), json);
   if (pathname === '/api/status') return respond(res, 200, JSON.stringify(arena.status()), json);
   if (pathname === '/') {
