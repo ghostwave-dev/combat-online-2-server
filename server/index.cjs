@@ -1174,19 +1174,6 @@ if (pathname.startsWith('/content/_PHP/')) {
     }
     return api(arena, req.method, pathname.slice('/content/_PHP/'.length), fields, res);
   }
-  if (req.method !== 'GET' && req.method !== 'HEAD') return respond(res, 405, '');
-  if (pathname === '/api/version') {
-    const origin = req.headers.origin;
-    if (origin === 'http://localhost:8080' || origin === 'http://127.0.0.1:8080') {
-      res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Vary', 'Origin');
-    }
-    return respond(res, 200, JSON.stringify({game:'combat-online-2', infiniteRespawn:true}), json);
-  }
-  if (pathname === '/healthz') return respond(res, 200, JSON.stringify({ok:true, rooms:arena.rooms.size, players:arena.players}), json);
-  if (pathname === '/api/auth/mp-ticket-key') {
-    return respond(res, 200, JSON.stringify({ ok: true, jwk: getPublicTicketKeyJwk() }), json);
-  }
   if (pathname === '/api/auth/mp-ticket') {
     if (method === 'OPTIONS') return respond(res, 204, '');
     if (method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
@@ -1256,6 +1243,19 @@ if (pathname.startsWith('/content/_PHP/')) {
         return respond(res, 500, JSON.stringify({ ok: false, error: 'host_map_error' }), json);
       }
     })();
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') return respond(res, 405, '');
+  if (pathname === '/api/version') {
+    const origin = req.headers.origin;
+    if (origin === 'http://localhost:8080' || origin === 'http://127.0.0.1:8080') {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    return respond(res, 200, JSON.stringify({game:'combat-online-2', infiniteRespawn:true}), json);
+  }
+  if (pathname === '/healthz') return respond(res, 200, JSON.stringify({ok:true, rooms:arena.rooms.size, players:arena.players}), json);
+  if (pathname === '/api/auth/mp-ticket-key') {
+    return respond(res, 200, JSON.stringify({ ok: true, jwk: getPublicTicketKeyJwk() }), json);
   }
   if (pathname === '/api/rooms') return respond(res, 200, JSON.stringify(arena.list()), json);
   if (pathname === '/api/status') return respond(res, 200, JSON.stringify(arena.status()), json);
