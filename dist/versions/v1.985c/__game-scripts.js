@@ -50723,9 +50723,13 @@ walkRoot(window.pc?.app?.root);
     const wrapped = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
       const res = orig.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra);
       try {
-        const myName = String(window.communityAccountName || (this.SmartFoxServer && this.SmartFoxServer.sfs && this.SmartFoxServer.sfs.mySelf && this.SmartFoxServer.sfs.mySelf.name) || '').trim().toLowerCase();
+        const sfsSelf = this.SmartFoxServer && this.SmartFoxServer.sfs && this.SmartFoxServer.sfs.mySelf;
+        const accObj = (this.Menu && this.Menu.script && this.Menu.script.account) || window.Account || null;
+        const candidates = [window.communityAccountName, sfsSelf && sfsSelf.name, accObj && accObj.username].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
         const targetName = String(name || '').trim().toLowerCase();
-        const isSelf = Boolean(myName && targetName && myName === targetName);
+        const selfId = String((sfsSelf && sfsSelf.id) || (this.SmartFoxServer && this.SmartFoxServer.myId) || '').trim();
+        const targetId = String(avatarId || '').trim();
+        const isSelf = Boolean((targetName && candidates.includes(targetName)) || (selfId && targetId && selfId === targetId && /^guest[_-]?\d*$/i.test(targetName)));
         const win = this.UserInfoWindow;
         if (win && typeof win.findByName === 'function') {
           for (const n of ['SpectateBtn', 'SpectatePlayerBtn', 'SpectateButton']) {
