@@ -23445,6 +23445,7 @@ SmartFoxServer.prototype.IsOPValid = function (_argument2193) {
   return true;
 };
 SmartFoxServer.prototype.onRoomJoin = function (_argument2197) {
+  try { clearTimeout(this.__co2CreateRoomTimer); this.__co2CreateRoomTimer = null; } catch (_) {}
   try {
     this.Menu.script.mainMenu.EnterPasswordInput.script.input.element ? this.Menu.script.mainMenu.EnterPasswordInput.script.input.element.value = "" : this.Menu.script.mainMenu.EnterPasswordInput.script.input.value = "";
     this.Menu.script.mainMenu.CreateRoomPassword = "";
@@ -23786,12 +23787,14 @@ SmartFoxServer.prototype.__co2StopOwnConnPing = function () {
   this.__co2OwnConnPingStarted = false;
 };
 SmartFoxServer.prototype.ForceDisconnect = function () {
+  try { clearTimeout(this.__co2CreateRoomTimer); this.__co2CreateRoomTimer = null; } catch (_) {}
   try { this.__co2StopOwnConnPing && this.__co2StopOwnConnPing(); } catch (_) {}
   this.Menu.script.mainMenu.CloseStatus();
   this.RemoveListener();
   this.sfs = null;
 };
 SmartFoxServer.prototype.Disconnect = function (_argument2228, _argument2229) {
+  try { clearTimeout(this.__co2CreateRoomTimer); this.__co2CreateRoomTimer = null; } catch (_) {}
   this.Menu.script.mainMenu.CloseStatus();
   this.RemoveListener();
   try {
@@ -24356,8 +24359,16 @@ SmartFoxServer.prototype.CreateRoom = function () {
   this.Menu.script.mainMenu.CurrentId = this.Id;
   clearTimeout(this.__co2CreateRoomTimer);
   this.__co2CreateRoomTimer = setTimeout(function () {
-    if (this.ConnectMode === "CreateRoom" && (!this.sfs || !this.sfs.lastJoinedRoom)) {
-      console.warn("[CO2][CreateRoom] No room join ack after ExtensionRequest createRoom", { mapId: this.Id, ip: this.LastIp });
+    const joinedName = this.sfs && this.sfs.lastJoinedRoom && this.sfs.lastJoinedRoom.name || "";
+    const inCreatedRoom = Boolean(joinedName && this.Menu && this.Menu.script && this.Menu.script.mainMenu && this.Menu.script.mainMenu.CurrentCode && joinedName.includes(this.Menu.script.mainMenu.CurrentCode));
+    if (this.ConnectMode === "CreateRoom" && !inCreatedRoom) {
+      console.warn("[CO2][CreateRoom] No room join ack after ExtensionRequest createRoom", { mapId: this.Id, ip: this.LastIp, joinedName });
+      try {
+        if (typeof window.__co2OnCreateRoomTimeout === "function") {
+          window.__co2OnCreateRoomTimeout(this);
+          return;
+        }
+      } catch (_) {}
       try {
         this.Menu && this.Menu.script && this.Menu.script.mainMenu && this.Menu.script.mainMenu.CloseStatus && this.Menu.script.mainMenu.CloseStatus();
         this.Menu && this.Menu.script && this.Menu.script.popup && this.Menu.script.popup.OpenPopup("HOST MODE", "SFS2X CONNECTED, BUT CREATE-ROOM ACK TIMED OUT ON COMMUNITY SERVER.");
