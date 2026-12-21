@@ -4371,7 +4371,7 @@ MainMenu.prototype.initialize = function () {
     _value440(window.CrazyGames.SDK.game.settings);
     window.CrazyGames.SDK.game.addSettingsChangeListener(_value440);
     window.CrazyGames.SDK.user.addAuthListener(_argument325 => {
-      _argument325 ? alredyLogin || (console.log("[CrazyGames] Sesión iniciada:", _argument325.username), _value387.Account.LoginWithCrazyGames()) : alredyLogin && (console.log("[CrazyGames] Cierre de sesión detectado desde el portal. Cambiando a Guest..."), _value387.Account.LoadGuestInfo(), islogging = 2);
+      _argument325 ? alredyLogin || (console.log("[CrazyGames] Sesión iniciada:", _argument325.username), _value387.Account.LoginWithCrazyGames()) : alredyLogin && (console.log("[CrazyGames] Cierre de sesión detectado desde el portal. Cambiando a Guest..."), islogging = 2);
     });
     (window.CrazyGames.SDK.game.isInstantMultiplayer || _flag11) && (GetRoomsWithMapId = "", CustomRegion = "", RoomCode = "", console.log("[CrazyGames] Instant Multiplayer activado."), this.Region.AutoQuickPlay = true, this.OpenStatus("SEARCHING FOR MATCH.."), false === this.InGameResourcesDownloaded && (console.log("[CrazyGames] Esperando descarga de assets antes de entrar a Instant Multiplayer..."), this.OpenDownloadingUI()));
     this.cgJoinListener = _argument326 => {
@@ -4403,7 +4403,6 @@ MainMenu.prototype.initialize = function () {
       _argument327 && !alredyLogin ? (console.log("[CrazyGames] Usuario detectado automáticamente:", _argument327.username), _value387.Account.LoginWithCrazyGames()) : _argument327 || (console.log("[CrazyGames] Sin sesión activa. Cargando modo Guest..."), _value387.Account.LoadGuestInfo(), islogging = 2);
     })["catch"](_argument328 => {
       console.warn("[CrazyGames] Error verificando usuario:", _argument328);
-      _value387.Account.LoadGuestInfo();
       islogging = 2;
     });
   })["catch"](_argument329 => {
@@ -6215,7 +6214,6 @@ Account.prototype.initialize = function () {
   setTimeout(function () {
     try {
       // La cuenta antigua no es una credencial del servidor comunitario.
-      this.LoadGuestInfo();
       islogging = 2;
     } catch (_value652) {
       console.log("storage is disabled");
@@ -9379,7 +9377,7 @@ Region.prototype.ConnectToRegion = function (_argument918, _argument919) {
   clearTimeout(this.connectToRegionTimeout);
   this.LobbyStatusText.enabled = false;
   setTimeout(function () {
-    GetRoomsWithMapId && (this.MainMenu.BrowserMapsBtn.enabled = false, this.MainMenu.MyMapsBtn.enabled = false, this.MainMenu.FavoritesMapsButton.enabled = false, this.MainMenu.SearchGameModeSelect.enabled = false, this.MainMenu.CustomCreateRoomBtn.enabled = true);
+    GetRoomsWithMapId && (this.MainMenu.BrowserMapsBtn.enabled = false, this.MainMenu.MyMapsBtn.enabled = false, this.MainMenu.FavoritesMapsButton.enabled = false, this.MainMenu.SearchGameModeSelect.enabled = false, (window.clearP2PRoomUrl && window.clearP2PRoomUrl()), this.MainMenu.CustomCreateRoomBtn.enabled = true);
   }.bind(this), 20);
   let _value1062 = 0,
     _value1063 = function () {
