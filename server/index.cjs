@@ -377,6 +377,20 @@ function getCo2UserStats(store, username) {
   return normalizeInitialStats(username, raw);
 }
 
+let co2AuthTableEnsured = false;
+async function ensureCo2AuthTable() {
+  if (co2AuthTableEnsured) return;
+  if (typeof pgPool === 'undefined' || !pgPool) return;
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS co2_auth_store (
+      id TEXT PRIMARY KEY,
+      payload JSONB NOT NULL,
+      updated_at BIGINT NOT NULL DEFAULT 0
+    )
+  `);
+  co2AuthTableEnsured = true;
+}
+
 async function loadAuthStore() {
   if (typeof pgPool !== 'undefined' && pgPool) {
     try {
