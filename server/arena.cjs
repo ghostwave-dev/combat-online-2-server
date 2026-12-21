@@ -564,7 +564,21 @@ class Arena {
       let name = typeof packet.name === 'string' ? packet.name.trim() : '';
       if (!/^[\p{L}\d_-]{2,16}$/u.test(name) || name in Object.prototype || /^(guest|admin|moderator|nadgames|server|system)/i.test(name)
           || [...this.peers].some(other => other.user?.name.toLowerCase() === name.toLowerCase())) name = 'Guest' + id;
-      peer.user = {id, name, vars: {}};
+      let authenticated = false;
+      let kind = 'guest';
+      if (typeof packet.authTicket === 'string' && typeof this.verifyMpTicket === 'function') {
+        const verified = this.verifyMpTicket(packet.authTicket, { now });
+        if (verified && verified.ok && verified.username) {
+          const vName = String(verified.username).trim();
+          const taken = [...this.peers].some(other => other !== peer && other.user?.name?.toLowerCase() === vName.toLowerCase());
+          if (!taken && /^[\p{L}\d_-]{2,16}$/u.test(vName)) {
+            name = vName;
+            authenticated = true;
+            kind = verified.kind === 'account' ? 'account' : 'guest';
+          }
+        }
+      }
+      peer.user = {id, name, authenticated, kind, vars: {}};
       return peer.send({t: 'welcome', user: peer.user, rooms: this.list()});
     }
     if (peer.room) return peer.room.message(peer, packet, now);

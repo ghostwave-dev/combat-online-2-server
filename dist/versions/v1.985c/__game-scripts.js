@@ -48510,7 +48510,27 @@ window.COMMUNITY_ORIGIN = "";
       window._communityConnection = this;
       const url = new URL('/play', window.COMMUNITY_ORIGIN || location.origin);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-      const socket = this.socket = window.communityP2PConnect && window.PeerSocket ? new window.PeerSocket() : new WebSocket(url);
+      const useP2P = Boolean(window.communityP2PConnect && window.PeerSocket);
+      const socket = this.socket = useP2P ? new window.PeerSocket() : new WebSocket(url);
+      if (!useP2P && !window.__co2MpTicketRequested) {
+        window.__co2MpTicketRequested = true;
+        (async () => {
+          try {
+            const raw = localStorage.getItem("co2_auth_session_v1");
+            const parsed = raw ? JSON.parse(raw) : null;
+            const token = parsed && (parsed.token || parsed.sessionToken || "");
+            if (!token) return;
+            const base = window.COMMUNITY_ORIGIN || location.origin;
+            const resp = await fetch(new URL("/api/auth/mp-ticket", base), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ token })
+            });
+            const data = await resp.json().catch(() => null);
+            if (data && data.ok && data.ticket) window.__co2MpTicket = data.ticket;
+          } catch (_) {}
+        })();
+      }
       socket.onopen = () => {
         if (this.closed) return;
         this.isConnected = true;
@@ -50666,7 +50686,7 @@ walkRoot(window.pc?.app?.root);
         // Nascondi eventuale pulsante Spectate se la card aperta e' il giocatore locale
         try {
           const win = this.UserInfoWindow;
-          const btns = win && win.findByName ? [win.findByName('SpectateBtn'), win.findByName('SpectatePlayerBtn')] : [];
+          const btns = win && win.findByName ? [win.findByName('SpectateBtn'), win.findByName('SpectatePlayerBtn'), win.findByName('SpectateButton')] : [];
           for (const b of btns) {
             if (b) b.enabled = !isSelf;
           }
