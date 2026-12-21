@@ -2,90 +2,107 @@
 
 const crypto = require('node:crypto');
 
-const DEFAULT_SECRET = crypto.randomBytes(32).toString('hex');
-const usedNonces = new Map();
+const DEFAULT_TTL_SEC = 60;
+const consumedJti = new Map();
 
-function getSecret() {
-  const envSecret = process.env.MP_TICKET_SECRET;
-  if (typeof envSecret === 'string' && envSecret.trim().length >= 16) {
-    return envSecret.trim();
-  }
-  return DEFAULT_SECRET;
-}
-
-function pruneNonces(now = Date.now()) {
-  for (const [nonce, exp] of usedNonces.entries()) {
-    if (exp <= now) usedNonces.delete(nonce);
+function sweepConsumed(now) {
+  for (const [jti, exp] of consumedJti.entries()) {
+    if (exp <= now) consumedJti.delete(jti);
   }
 }
 
-function issueMpTicket({ username, kind = 'account', ttlMs = 60_000, now = Date.now() }) {
+function getKeyPair() {
+  const privPem = process.env.MP_TICKET_ED25519_PRIVATE_KEY_PEM;
+  if (privPem) {
+    const privateKey = crypto.createPrivateKey(privPem);
+    const publicKey = crypto.createPublicKey(privateKey);
+    return { privateKey, publicKey, publicJwk: publicKey.export({ format: 'jwk' }) };
+  }
+  if (!globalThis.__co2EphemEd25519) {
+    const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
+    globalThis.__co2EphemEd25519 = {
+      privateKey,
+      publicKey,
+      publicJwk: publicKey.export({ format: 'jwk' }),
+    };
+  }
+  return globalThis.__co2EphemEd25519;
+}
+
+function b64uEncode(bufOrStr) {
+  return Buffer.from(bufOrStr).toString('base64url');
+}
+
+function b64uDecode(str) {
+  return Buffer.from(String(str || ''), 'base64url');
+}
+
+function issueMpTicket({ username, kind = 'account', scope = 'mp', ttlSec = DEFAULT_TTL_SEC, now = Date.now() }) {
   const cleanUser = String(username || '').trim();
-  if (!cleanUser) throw new Error('username is required');
-  const exp = now + Math.max(5_000, Math.min(Number(ttlMs) || 60_000, 300_000));
-  const jti = crypto.randomBytes(12).toString('hex');
-  const payload = Buffer.from(
-    JSON.stringify({ u: cleanUser, k: kind === 'account' ? 'account' : 'guest', jti, exp }),
-    'utf8'
-  ).toString('base64url');
-  const sig = crypto
-    .createHmac('sha256', getSecret())
-    .update(payload)
-    .digest('base64url');
-  return { ticket: `${payload}.${sig}`, exp, kind: kind === 'account' ? 'account' : 'guest' };
+  if (!/^[\p{L}\d_-]{2,16}$/u.test(cleanUser)) {
+    throw new Error('Invalid username for mp ticket');
+  }
+  const { privateKey } = getKeyPair();
+  const payload = {
+    v: 2,
+    alg: 'EdDSA',
+    sub: cleanUser,
+    kind: 'account',
+    scope: String(scope || 'mp'),
+    jti: crypto.randomUUID(),
+    iat: Math.floor(now / 1000),
+    exp: Math.floor(now / 1000) + Math.max(5, Math.min(300, Number(ttlSec) || DEFAULT_TTL_SEC)),
+  };
+  const headerB64 = b64uEncode(JSON.stringify({ alg: 'EdDSA', typ: 'JWT' }));
+  const payloadB64 = b64uEncode(JSON.stringify(payload));
+  const signingInput = `${headerB64}.${payloadB64}`;
+  const sig = crypto.sign(null, Buffer.from(signingInput), privateKey);
+  return `${signingInput}.${b64uEncode(sig)}`;
 }
 
-function verifyAndConsumeMpTicket(ticket, { now = Date.now(), consume = true } = {}) {
-  if (typeof ticket !== 'string' || !ticket.includes('.')) {
-    return { ok: false, reason: 'malformed_ticket' };
-  }
-  const [payload, sig] = ticket.split('.');
-  if (!payload || !sig) return { ok: false, reason: 'malformed_ticket' };
-
-  const expectedSig = crypto
-    .createHmac('sha256', getSecret())
-    .update(payload)
-    .digest('base64url');
-
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expectedSig);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return { ok: false, reason: 'bad_signature' };
-  }
-
-  let claims;
+function verifyEd25519Signature(token, { now = Date.now(), expectedScope = null } = {}) {
+  if (typeof token !== 'string') return { ok: false, reason: 'missing_ticket' };
+  const parts = token.split('.');
+  if (parts.length !== 3) return { ok: false, reason: 'malformed_ticket' };
+  const [headerB64, payloadB64, sigB64] = parts;
+  let payload;
   try {
-    claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    payload = JSON.parse(b64uDecode(payloadB64).toString('utf8'));
   } catch (_) {
     return { ok: false, reason: 'invalid_payload' };
   }
-
-  if (!claims || typeof claims.u !== 'string' || !claims.jti || typeof claims.exp !== 'number') {
-    return { ok: false, reason: 'missing_claims' };
+  if (!payload || typeof payload.sub !== 'string' || typeof payload.jti !== 'string' || typeof payload.exp !== 'number') {
+    return { ok: false, reason: 'invalid_claims' };
   }
-
-  pruneNonces(now);
-  if (claims.exp <= now) {
-    return { ok: false, reason: 'expired' };
+  if (expectedScope && payload.scope && payload.scope !== expectedScope) {
+    return { ok: false, reason: 'scope_mismatch' };
   }
-
-  if (usedNonces.has(claims.jti)) {
-    return { ok: false, reason: 'replay' };
+  if (payload.exp <= Math.floor(now / 1000)) {
+    return { ok: false, reason: 'expired_ticket' };
   }
+  const { publicKey } = getKeyPair();
+  const okSig = crypto.verify(null, Buffer.from(`${headerB64}.${payloadB64}`), publicKey, b64uDecode(sigB64));
+  if (!okSig) return { ok: false, reason: 'bad_signature' };
+  return { ok: true, payload };
+}
 
-  if (consume) {
-    usedNonces.set(claims.jti, claims.exp);
-  }
+function verifyAndConsumeMpTicket(token, { now = Date.now(), expectedScope = null } = {}) {
+  sweepConsumed(now);
+  const res = verifyEd25519Signature(token, { now, expectedScope });
+  if (!res.ok) return res;
+  const { jti, exp, sub, scope } = res.payload;
+  if (consumedJti.has(jti)) return { ok: false, reason: 'replay_ticket' };
+  consumedJti.set(jti, exp * 1000 + 5000);
+  return { ok: true, username: sub, kind: 'account', scope, jti };
+}
 
-  return {
-    ok: true,
-    username: claims.u.trim(),
-    kind: claims.k === 'account' ? 'account' : 'guest',
-    exp: claims.exp
-  };
+function getPublicTicketKeyJwk() {
+  return getKeyPair().publicJwk;
 }
 
 module.exports = {
   issueMpTicket,
-  verifyAndConsumeMpTicket
+  verifyEd25519Signature,
+  verifyAndConsumeMpTicket,
+  getPublicTicketKeyJwk,
 };

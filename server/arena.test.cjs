@@ -10,14 +10,19 @@ const https = require('node:https');
 const {EventEmitter} = require('node:events');
 const {Arena} = require('./arena.cjs');
 const {createServer} = require('./index.cjs');
+function ticketFor(username, now = Date.now(), ttlSec = 60, scope = 'mp') {
+  return issueMpTicket({ username, kind: 'account', scope, ttlSec, now });
+}
+
+const {issueMpTicket, verifyAndConsumeMpTicket, getPublicTicketKeyJwk} = require('./mp-ticket.cjs');
 
 test('does not expose placeholder rooms before a player creates one', () => {
-  const arena = new Arena();
+  const arena = new Arena({ verifyMpTicket: verifyAndConsumeMpTicket });
   assert.deepEqual(arena.list(), []);
 });
 
 test('creates a room from a registered official map', () => {
-  const arena = new Arena();
+  const arena = new Arena({ verifyMpTicket: verifyAndConsumeMpTicket });
   const map = {
     id: '470',
     name: 'Official Test Map',
@@ -30,7 +35,7 @@ test('creates a room from a registered official map', () => {
   arena.register(map);
   const peer = arena.connect(packet => packets.push(packet));
 
-  arena.receive(peer, {t: 'hello', name: 'Builder'}, 1);
+  arena.receive(peer, {t: 'hello', authTicket: ticketFor('Builder', 1)}, 1);
   arena.receive(peer, {t: 'create', map: '470'}, 2);
 
   const joined = packets.find(packet => packet.t === 'joined');
@@ -39,7 +44,7 @@ test('creates a room from a registered official map', () => {
   assert.deepEqual(joined.objects, map.objects);
 });
 
-test('browser worker registers official maps without exposing placeholder rooms', () => {
+test('browser worker registers official maps without exposing placeholder rooms', async () => {
   const packets = [];
   const workerSource = fs.readFileSync(path.join(__dirname, '../dist/worker.js'), 'utf8');
   const context = vm.createContext({
@@ -51,6 +56,7 @@ test('browser worker registers official maps without exposing placeholder rooms'
   });
   const arenaWorker = fs.readFileSync(path.join(__dirname, '../dist/arena-worker.js'), 'utf8');
   vm.runInContext(arenaWorker, context, {timeout: 5000});
+  context.__co2WorkerPublicJwk = getPublicTicketKeyJwk();
 
   context.onmessage({data: {type: 'register-map', map: {
     id: '470',
@@ -61,9 +67,20 @@ test('browser worker registers official maps without exposing placeholder rooms'
     objects: [{name: 'Spawn', tags: ['Object']}]
   }}});
   context.onmessage({data: {id: 1, raw: 'open'}});
-  context.onmessage({data: {id: 1, raw: JSON.stringify({t: 'hello', name: 'Host'})}});
-  const welcome = JSON.parse(packets.at(-1).raw);
-  assert.deepEqual(welcome.rooms, []);
+  context.onmessage({data: {id: 1, raw: JSON.stringify({t: 'hello', authTicket: ticketFor('Host', Date.now(), 60, 'p2p-host')})}});
+  let welcomePacket = null;
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 15));
+    const found = packets
+      .map(pkt => {
+        if (!pkt || typeof pkt.raw !== 'string') return null;
+        try { return JSON.parse(pkt.raw); } catch (_) { return null; }
+      })
+      .find(msg => msg && msg.t === 'welcome');
+    if (found) { welcomePacket = found; break; }
+  }
+  assert.ok(welcomePacket, 'expected welcome packet from worker');
+  assert.deepEqual(welcomePacket.rooms, []);
 
   context.onmessage({data: {id: 1, raw: JSON.stringify({t: 'create', map: '470'})}});
   const joined = packets.map(packet => typeof packet.raw === 'string' ? JSON.parse(packet.raw) : null)
@@ -77,7 +94,7 @@ test('browser worker registers official maps without exposing placeholder rooms'
   const guestPeerId = '2'.repeat(64);
   context.onmessage({data: {id: guestPeerId, raw: 'open'}});
   const banIdentity = 'b'.repeat(32);
-  context.onmessage({data: {id: guestPeerId, raw: JSON.stringify({t:'hello', name:'Guest', banIdentity})}});
+  context.onmessage({data: {id: guestPeerId, raw: JSON.stringify({t:'hello', authTicket: ticketFor('GuestUser', Date.now(), 60, 'p2p-guest'), banIdentity})}});
   context.onmessage({data: {id: guestPeerId, raw: JSON.stringify({t:'join', id:joined.room.id})}});
   context.onmessage({data: {id: 1, raw: JSON.stringify({
     t:'action', cmd:'moderate', data:{command:'antiCheat', enabled:false}
@@ -213,7 +230,7 @@ test('P2P transport fragments and reassembles oversized room packets', async () 
 });
 
 test('room owner can toggle anti-cheat, receive alerts, and ban players', () => {
-  const arena = new Arena();
+  const arena = new Arena({ verifyMpTicket: verifyAndConsumeMpTicket });
   arena.register({
     id: 'moderation-test',
     name: 'Moderation Test',
@@ -227,10 +244,10 @@ test('room owner can toggle anti-cheat, receive alerts, and ban players', () => 
   const banIdentity = 'a'.repeat(32);
   const target = arena.connect(packet => targetPackets.push(packet), 10002,
     {identity:'initial-signal-key', allowClientIdentity:true});
-  arena.receive(owner, {t:'hello', name:'Host'}, 10000);
+  arena.receive(owner, {t:'hello', authTicket: ticketFor('Host', 10000)}, 10000);
   arena.receive(owner, {t:'create', map:'moderation-test'}, 10001);
   const roomId = ownerPackets.find(packet => packet.t === 'joined').room.id;
-  arena.receive(target, {t:'hello', name:'Player', banIdentity}, 10002);
+  arena.receive(target, {t:'hello', authTicket: ticketFor('Player', 10002), banIdentity}, 10002);
   arena.receive(target, {t:'join', id:roomId}, 10003);
 
   assert.equal(ownerPackets.find(packet => packet.t === 'joined').ownerId, owner.user.id);
@@ -265,13 +282,13 @@ test('room owner can toggle anti-cheat, receive alerts, and ban players', () => 
   arena.disconnect(target);
   const returning = arena.connect(() => {}, 20251,
     {identity:'new-signal-key', allowClientIdentity:true});
-  arena.receive(returning, {t:'hello', name:'Renamed', banIdentity}, 20252);
+  arena.receive(returning, {t:'hello', authTicket: ticketFor('Renamed', 20252), banIdentity}, 20252);
   arena.receive(returning, {t:'join', id:roomId}, 20253);
   assert.equal(returning.room, null);
 });
 
 test('defeated players drop their current weapon into the room', () => {
-  const arena = new Arena();
+  const arena = new Arena({ verifyMpTicket: verifyAndConsumeMpTicket });
   arena.register({
     id: 'pickup-test',
     name: 'Pickup Test',
@@ -283,10 +300,10 @@ test('defeated players drop their current weapon into the room', () => {
   const packets = [];
   const owner = arena.connect(packet => packets.push(packet));
   const target = arena.connect(() => {});
-  arena.receive(owner, {t:'hello', name:'Host'}, 10000);
+  arena.receive(owner, {t:'hello', authTicket: ticketFor('Host', 10000)}, 10000);
   arena.receive(owner, {t:'create', map:'pickup-test'}, 10001);
   const roomId = owner.room.id;
-  arena.receive(target, {t:'hello', name:'Player'}, 10002);
+  arena.receive(target, {t:'hello', authTicket: ticketFor('Player', 10002)}, 10002);
   arena.receive(target, {t:'join', id:roomId}, 10003);
 
   Object.assign(owner.user.vars, {TeamName:'DM', Health:200, Kills:0, Position:[0,0,0]});
@@ -393,4 +410,35 @@ test('map saves proxy the full map payload to Nadgames', async t => {
   assert.equal(forwarded.get('password'), 'private-test-password');
   assert.equal(forwarded.get('GameMode'), 'ZOMBIE');
   assert.deepEqual(JSON.parse(forwarded.get('MapObjects')), objects);
+});
+
+test('rejects hello without ticket and prevents guest fallback', () => {
+  const arena = new Arena({ verifyMpTicket: verifyAndConsumeMpTicket });
+  const packets = [];
+  const peer = arena.connect(packet => packets.push(packet));
+  arena.receive(peer, {t: 'hello', name: 'Guest'}, 1000);
+  assert.equal(peer.user, null);
+  assert.ok(packets.some(p => p.t === 'auth_error'));
+});
+
+test('rejects replayed and expired tickets', () => {
+  const arena = new Arena({ verifyMpTicket: verifyAndConsumeMpTicket });
+  const t1 = ticketFor('Alpha', 1000, 10, 'ws');
+  const p1Packets = [];
+  const p1 = arena.connect(packet => p1Packets.push(packet));
+  arena.receive(p1, {t: 'hello', authTicket: t1}, 1000);
+  assert.equal(p1.user?.name, 'Alpha');
+
+  const p2Packets = [];
+  const p2 = arena.connect(packet => p2Packets.push(packet));
+  arena.receive(p2, {t: 'hello', authTicket: t1}, 2000);
+  assert.equal(p2.user, null);
+  assert.ok(p2Packets.some(p => p.t === 'auth_error' && p.reason === 'replay_ticket'));
+
+  const expired = ticketFor('Beta', 1000, 1, 'ws');
+  const p3Packets = [];
+  const p3 = arena.connect(packet => p3Packets.push(packet));
+  arena.receive(p3, {t: 'hello', authTicket: expired}, 15000);
+  assert.equal(p3.user, null);
+  assert.ok(p3Packets.some(p => p.t === 'auth_error' && p.reason === 'expired_ticket'));
 });

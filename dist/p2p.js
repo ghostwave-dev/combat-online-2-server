@@ -52,6 +52,21 @@
  let fragmentSequence=0
  const directoryTopic='co2-public-room-discovery-v1'
  const worker=host?new Worker('/arena-worker.js'):null
+let __co2WorkerAuthSent=false
+async function __co2InitWorkerAuth(){
+ if(!host||!worker||__co2WorkerAuthSent)return
+ try{
+  const origin=window.COMMUNITY_ORIGIN||location.origin
+  const r=await fetch(new URL('/api/auth/mp-ticket-key',origin),{cache:'no-store'})
+  if(!r.ok)return
+  const data=await r.json()
+  if(data&&data.ok&&data.jwk){
+   __co2WorkerAuthSent=true
+   worker.postMessage({type:'init_auth',jwk:data.jwk})
+  }
+ }catch(_){}
+}
+if(host&&worker){__co2InitWorkerAuth()}
  window.registerP2PMap=map=>{
   if(host&&worker)worker.postMessage({type:'register-map',map})
  }
