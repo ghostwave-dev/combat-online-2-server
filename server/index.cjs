@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {WebSocketServer, WebSocket} = require('ws');
 const {Arena} = require('./arena.cjs');
-const {issueMpTicket, verifyAndConsumeMpTicket, getPublicTicketKeyJwk} = require('./mp-ticket.cjs');
+const {issueMpTicket, verifyAndConsumeMpTicket, verifyEd25519Signature, getPublicTicketKeyJwk} = require('./mp-ticket.cjs');
 const {maps} = require('./maps.cjs');
 const {publicOrigin} = require('./origin.cjs');
 
