@@ -1054,22 +1054,31 @@ case 'ViewCaptures.php': {
             if (byIdKey) targetUser = store.users[byIdKey].username;
           }
 
-          if (!targetUser && !rawId && store.sessions) {
-            const latest = Object.values(store.sessions)
-              .filter(s => s && s.username)
-              .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
-            if (latest) targetUser = latest.username;
-          }
+            const candidate = String(targetUser || rawId || '').trim();
+            const isGuestTarget = !candidate || /^guest[_-]?\d*$/i.test(candidate);
+            if (isGuestTarget) {
+              const guestLabel = candidate || 'Guest';
+              const cc = detectCountryCode(req);
+              return respond(
+                res,
+                200,
+                `${rawId || '0'}|${hash || '0'}|${guestLabel}|Guest|0|0|0|0|${cc}|Guest||`
+              );
+            }
 
-          if (!targetUser && rawId) {
-            return respond(res, 200, `${rawId}|${hash || '0'}|Player ${rawId}|Player|0|0|0|0|IT|unknown||`);
-          }
-
-          const targetLower = String(targetUser || '').toLowerCase();
-          const matchedKey = Object.keys(store.users || {}).find(k => k.toLowerCase() === targetLower);
-          const u = (matchedKey && store.users[matchedKey]) || { username: targetUser || 'player' };
-          const st = getCo2UserStats(store, u.username);
-          return respond(res, 200, buildLoginDone(u.username, token || '0', st, detectCountryCode(req)));
+            const targetLower = String(targetUser || '').toLowerCase();
+            const matchedKey = Object.keys(store.users || {}).find(k => k.toLowerCase() === targetLower);
+            if (!matchedKey && rawId) {
+              const cc = detectCountryCode(req);
+              return respond(
+                res,
+                200,
+                `${rawId}|${hash || '0'}|Player ${rawId}|Player|0|0|0|0|${cc}|unknown||`
+              );
+            }
+            const u = (matchedKey && store.users[matchedKey]) || { username: targetUser };
+            const st = getCo2UserStats(store, u.username);
+            return respond(res, 200, buildLoginDone(u.username, token || '0', st, detectCountryCode(req)));
         } catch (err) {
           console.error('GetUserInfo.php error:', err.message);
           return respond(res, 200, 'Login Done|1|player|player|0|0|0|0|IT|EU|false|false|0|0|0|0|0|0|0|0|0');
