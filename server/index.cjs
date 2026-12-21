@@ -640,7 +640,7 @@ function api(arena, method, route, fields, res) {
           return respond(
             res,
             200,
-            buildLoginDone(user.username, token, stats, await resolveCountryAsync(req))
+            buildLoginDone(user.username, token, stats, await (async () => { try { return await resolveCountryAsync(req); } catch (_) { return detectCountryCode(req); } })())
           );
         } catch (err) {
           console.error('Login.php error:', err.message);
