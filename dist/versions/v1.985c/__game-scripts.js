@@ -24322,7 +24322,21 @@ SmartFoxServer.prototype.CanCreateRoomInCompetitive = function () {
   }), !((_value2827 - _value2828) / _value2827 * 100 > 40);
 };
 SmartFoxServer.prototype.CreateRoom = function () {
-  if (!(this.MapSettings && this.MapObjects && this.GameMode && this.Id && this.Author)) return;
+  if (!(this.MapSettings && this.MapObjects && this.GameMode && this.Id && this.Author)) {
+    console.warn("[CO2][CreateRoom] Missing preconditions:", {
+      hasMapSettings: Boolean(this.MapSettings),
+      hasMapObjects: Boolean(this.MapObjects),
+      gameMode: this.GameMode,
+      id: this.Id,
+      author: this.Author
+    });
+    try {
+      this.Menu && this.Menu.script && this.Menu.script.mainMenu && this.Menu.script.mainMenu.CloseStatus && this.Menu.script.mainMenu.CloseStatus();
+      this.Menu && this.Menu.script && this.Menu.script.popup && this.Menu.script.popup.OpenPopup("ERROR", "MISSING MAP DATA FOR ROOM CREATION.");
+    } catch (_) {}
+    this.Disconnect(false);
+    return;
+  }
   if ("COMPETITIVE" === this.GameMode && false === this.CanCreateRoomInCompetitive()) return this.Disconnect(false), void this.Menu.script.popup.OpenPopup("ERROR", "THERE ARE TOO MANY ROOMS IN COMPETITIVE. TRY LATER.");
   let _CreateRoomPassword = this.Menu.script.mainMenu.CreateRoomPassword,
     _value2833 = random(0, 99999999);
@@ -24340,6 +24354,17 @@ SmartFoxServer.prototype.CreateRoom = function () {
   this.Menu.script.mainMenu.CurrentRegion = this.Menu.script.mainMenu.regionFromSelectedServer;
   this.Menu.script.mainMenu.CurrentCode = _value2833.toString();
   this.Menu.script.mainMenu.CurrentId = this.Id;
+  clearTimeout(this.__co2CreateRoomTimer);
+  this.__co2CreateRoomTimer = setTimeout(function () {
+    if (this.ConnectMode === "CreateRoom" && (!this.sfs || !this.sfs.lastJoinedRoom)) {
+      console.warn("[CO2][CreateRoom] No room join ack after ExtensionRequest createRoom", { mapId: this.Id, ip: this.LastIp });
+      try {
+        this.Menu && this.Menu.script && this.Menu.script.mainMenu && this.Menu.script.mainMenu.CloseStatus && this.Menu.script.mainMenu.CloseStatus();
+        this.Menu && this.Menu.script && this.Menu.script.popup && this.Menu.script.popup.OpenPopup("HOST MODE", "SFS2X CONNECTED, BUT CREATE-ROOM ACK TIMED OUT ON COMMUNITY SERVER.");
+      } catch (_) {}
+      this.Disconnect(false);
+    }
+  }.bind(this), 6000);
   this.sfs.send(new SFS2X.ExtensionRequest("createRoom", _value2836, this.sfs.lastJoinedRoom));
   // For CS Maps rooms (Id=114506), the room name needs to include the map marker.
   // This is handled by the extension's publish() which renames the room.
