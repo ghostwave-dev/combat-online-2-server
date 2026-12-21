@@ -235,6 +235,8 @@ if(host&&worker){__co2InitWorkerAuth()}
    const shared=await crypto.subtle.deriveKey({name:'ECDH',public:hostPublic},pair.privateKey,{name:'AES-GCM',length:256},false,['decrypt'])
    const group=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:decodeBase64(response.iv)},shared,decodeBase64(response.encryptedGroup)))
    if(!/^[A-F0-9]{32}$/i.test(group))throw new Error('This room could not be joined')
+   const keepHost=(()=>{try{return window.__co2KeepHostRole===true||sessionStorage.getItem('co2_skip_autoroom_v1')==='1'}catch(_){return false}})()
+   if(keepHost){return}
    const url=new URL('/versions/v1.985c/',location.origin)
    url.searchParams.set('role','guest')
    url.searchParams.set('room',room.roomId)
