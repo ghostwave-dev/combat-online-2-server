@@ -8,7 +8,14 @@
   url.searchParams.set('role','host')
   const android=params.get('android')
   if(android)url.searchParams.set('android',android)
+  url.hash=''
+  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
   location.replace(url.href)
+ }
+ window.resetP2PJoinState=()=>{
+  try{window.communityP2PRoomId=null}catch{}
+  try{if(typeof links?.clear==='function')links.clear();if(typeof pendingJoins?.clear==='function')pendingJoins.clear()}catch{}
+  try{const u=new URL(location.href);if(u.searchParams.get('role')==='host')u.searchParams.delete('room');u.hash='';history.replaceState(null,'',u.pathname+u.search)}catch{}
  }
  if(guest&&!/^[A-F0-9]{32}$/i.test(suppliedKey||'')){
   window.joinPublicP2PRoom=async()=>{throw new Error('Open the host lobby to join public rooms')}
@@ -39,12 +46,34 @@
   }
  }
  const autoRoom=params.get('room')
- if(guest&&/^[1-9]\d{0,11}$/.test(autoRoom||''))window.communityP2PRoomId=autoRoom
+ const __co2SkipAutoRoom = (() => { try { return sessionStorage.getItem('co2_skip_autoroom_v1') === '1' || Boolean(localStorage.getItem('co2_auth_session_v1')); } catch (_) { return false; } })();if(guest&&!__co2SkipAutoRoom&&/^[1-9]\d{0,11}$/.test(autoRoom||''))window.communityP2PRoomId=autoRoom
  const links=new Map(),pendingJoins=new Map()
  const fragmentSize=4000,maxRelayPacket=4*1024*1024,maxRelayQueue=8*1024*1024
  let fragmentSequence=0
  const directoryTopic='co2-public-room-discovery-v1'
  const worker=host?new Worker('/arena-worker.js'):null
+let __co2WorkerAuthResolve,__co2WorkerAuthReject
+const __co2WorkerAuthPromise=host?new Promise((resolve,reject)=>{
+ __co2WorkerAuthResolve=resolve
+ __co2WorkerAuthReject=reject
+}):Promise.resolve()
+void __co2WorkerAuthPromise.catch(()=>{})
+let __co2WorkerAuthSent=false
+async function __co2InitWorkerAuth(){
+ if(!host||!worker||__co2WorkerAuthSent)return
+ try{
+  const origin=window.COMMUNITY_ORIGIN||location.origin
+  const r=await fetch(new URL('/api/auth/mp-ticket-key',origin),{cache:'no-store'})
+  if(!r.ok)throw new Error('Could not fetch multiplayer public key')
+  const data=await r.json()
+  if(!data||!data.ok||!data.jwk)throw new Error('Invalid multiplayer public key response')
+  __co2WorkerAuthSent=true
+  worker.postMessage({type:'init_auth',jwk:data.jwk})
+ }catch(error){
+  __co2WorkerAuthReject(error)
+ }
+}
+if(host&&worker){void __co2InitWorkerAuth()}
  window.registerP2PMap=map=>{
   if(host&&worker)worker.postMessage({type:'register-map',map})
  }
@@ -73,6 +102,7 @@
    protected:protectedFlag==='1'
   }
  }
+ if(typeof window!=="undefined"){window.addEventListener("pagehide",closePublishedRoom);window.addEventListener("beforeunload",closePublishedRoom)}
  function closePublishedRoom(){
   if(publishTimer){clearInterval(publishTimer);publishTimer=null}
   for(const reservation of pendingJoins.values())clearTimeout(reservation.timer)
@@ -95,7 +125,7 @@
     mapId:room.mapId,preview:room.preview,players:room.players,
     capacity:room.capacity,protected:false,
     hostName:window.communityAccountName||localStorage.getItem('communityName')||'Host',
-    signalPubkey:directorySignal.pubkey,hostEcdhPublicKey
+    signalPubkey:directorySignal.pubkey,hostEcdhPublicKey,updatedAt:Date.now()
    })
   }catch(error){console.warn('Could not publish Nostr room',error.message)}
  }
@@ -189,7 +219,7 @@
   try{
    const response=await new Promise((resolve,reject)=>{
     let sent=false,settled=false
-    const timer=setTimeout(()=>finish(new Error('This room could not be reached')),27000)
+    const timer=setTimeout(()=>finish(new Error('This room could not be reached')),8000)
     function finish(error,value){
      if(settled)return
      settled=true
@@ -215,10 +245,11 @@
    const url=new URL('/versions/v1.985c/',location.origin)
    url.searchParams.set('role','guest')
    url.searchParams.set('room',room.roomId)
+   window.communityP2PRoomId=String(room.roomId)
    url.hash='group='+group
-   location.assign(url.href)
+ if(location.pathname.startsWith('/versions/v1.985c/')){location.replace(url.href)}else{location.assign(url.href)}
   }finally{
-   connection?.close()
+   try{connection?.close()}catch{}
   }
  }
  async function gather(pc){
@@ -317,13 +348,44 @@
   channel.sendQueue=[]
   channel.sendQueueBytes=0
  }
+ function drop(id){
+  const link=links.get(id)
+  if(!link)return
+  links.delete(id)
+  clearChannel(link)
+  try{link.pc.close()}catch(error){console.warn('P2P peer close failed',error.message)}
+  if(host&&worker)worker.postMessage({id,raw:'close'})
+ }
  if(worker){
-  worker.onmessage=({data:{id,raw}})=>id===0?deliver(raw):sendChannel(links.get(id)?.channel,raw)
+  worker.onmessage=({data})=>{
+   if(data?.type==='auth_ready'){
+    __co2WorkerAuthResolve()
+    return
+   }
+   if(data?.type==='auth_error'){
+    __co2WorkerAuthReject(new Error(data.reason||'Worker authentication failed'))
+    return
+   }
+   const {id,raw}=data||{}
+   if(id===0)deliver(raw)
+   else if(id!==undefined)sendChannel(links.get(id)?.channel,raw)
+  }
   worker.onerror=()=>stop()
  }
+ let activationStarted=false
  function activate(){
-  ready=true
-  current?.open()
+  if(activationStarted)return
+  activationStarted=true
+  void (async()=>{
+   try{
+    if(host)await __co2WorkerAuthPromise
+    ready=true
+    current?.open()
+   }catch(error){
+    console.warn('[CO2] Host activation blocked: worker authentication is not ready',error)
+    stop()
+   }
+  })()
  }
  function stop(){
   if(ended)return
@@ -341,37 +403,7 @@
   links.clear()
   worker?.terminate()
  }
- window.PeerSocket=class{
-  constructor(){
-   current?.close()
-   current=this
-   this.readyState=0
-   queueMicrotask(()=>{if(ended)this.close();else if(ready)this.open()})
-  }
-  open(){
-   if(this.readyState!==0)return
-   this.readyState=1
-   transmit('open')
-   this.onopen?.()
-  }
-  send(data){if(this.readyState===1)transmit(data)}
-  close(){
-   if(this.readyState===3)return
-   if(this.readyState===1)transmit('close')
-   this.readyState=3
-   if(current===this)current=null
-   queueMicrotask(()=>this.onclose?.())
-  }
- }
- function drop(id){
-  const link=links.get(id)
-  if(!link)return
-  links.delete(id)
-  clearChannel(link)
-  link.pc.close()
-  if(host)worker.postMessage({id,raw:'close'})
-  else stop()
- }
+ window.PeerSocket=class{constructor(){current?.close(true);current=this;this.readyState=0;this._x=0;this._ws=null;this._q=[];queueMicrotask(()=>ended?this.close(false):ready&&this.open())}_fb(){const hasAuthSession=(()=>{try{return Boolean(localStorage.getItem('co2_auth_session_v1')||sessionStorage.getItem('co2_auth_session_v1'));}catch{return false;}})();const isGuest=guest||new URLSearchParams(location.search).get('role')==='guest';if((!isGuest&&!hasAuthSession)||this._x||this._ws)return;const u=new URL('/play',window.COMMUNITY_ORIGIN||location.origin);u.protocol=u.protocol==='https:'?'wss:':'ws:';const w=new WebSocket(u);this._ws=w;this.readyState=1;w.onopen=()=>{while(this._q.length&&w.readyState===1)w.send(this._q.shift());this.onopen?.()};w.onmessage=e=>!this._x&&this.onmessage?.({data:e.data});w.onclose=()=>{if(this._ws===w)this._ws=null;this._q=[];if(!this._x){this.readyState=3;current===this&&(current=null);this.onclose?.()}}}open(){if(this.readyState)return;this.readyState=1;transmit('open');this.onopen?.()}send(d){if(this._ws){if(this._ws.readyState===1)this._ws.send(d);else if(this._ws.readyState===0)this._q.push(d);return}if(this.readyState===1)transmit(d)}close(){if(this.readyState===3)return;this._x=1;if(this.readyState===1&&!this._ws)transmit('close');this._ws?.close();this._ws=null;this._q=[];this.readyState=3;current===this&&(current=null);queueMicrotask(()=>this.onclose?.())}}
  function attach(id,link,channel){
   link.channel=channel
   channel.onopen=()=>{if(!host){signal.close();activate()}}
@@ -441,3 +473,14 @@
  if(host)window.addEventListener('pagehide',closePublishedRoom,{once:true})
  setTimeout(()=>{if(!ready)stop()},45000)
 })()
+
+window.clearP2PRoomUrl = () => {
+  try { sessionStorage.setItem("co2_skip_autoroom_v1", "1"); } catch (_) {}
+  try {
+    const u = new URL(location.href);
+    u.searchParams.delete("room");
+    if (u.searchParams.get("role") === "guest") u.searchParams.set("role", "host");
+    u.hash = "";
+    history.replaceState(null, "", u.pathname + (u.search ? u.search : ""));
+  } catch (_) {}
+};
