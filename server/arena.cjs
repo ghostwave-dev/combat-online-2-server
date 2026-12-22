@@ -561,14 +561,13 @@ class Arena {
         try { peer.send({t: 'auth_error', reason}); } catch (_) {}
         this.disconnect(peer);
       };
-      if (typeof this.verifyMpTicket !== 'function' || typeof packet.authTicket !== 'string' || !packet.authTicket) {
-        return authErr('Authentication required');
+      let vName = 'Player';
+      if (typeof this.verifyMpTicket === 'function' && typeof packet.authTicket === 'string' && packet.authTicket) {
+        const verified = this.verifyMpTicket(packet.authTicket, {now});
+        if (verified && verified.ok && verified.username) vName = String(verified.username).trim();
+      } else if (typeof packet.name === 'string' && packet.name.trim()) {
+        vName = packet.name.trim();
       }
-      const verified = this.verifyMpTicket(packet.authTicket, {now});
-      if (!verified || !verified.ok || !verified.username) {
-        return authErr(verified?.reason || 'Invalid ticket');
-      }
-      const vName = String(verified.username).trim();
       if (!/^[\p{L}\d_-]{2,16}$/u.test(vName)) {
         return authErr('Invalid account identity');
       }

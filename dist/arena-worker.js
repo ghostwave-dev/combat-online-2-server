@@ -612,16 +612,15 @@ class Arena {
         try { peer.send({t: 'auth_error', reason}); } catch (_) {}
         selfArena.disconnect(peer);
       };
-      if (typeof packet.authTicket !== 'string' || !packet.authTicket) {
-        return rejectAuth('Authentication required');
-      }
       void (async () => {
-        const verified = await __co2VerifyWorkerTicket(packet.authTicket, now);
-        if (!selfArena.peers.has(peer) || peer.user) return;
-        if (!verified.ok || !verified.username) {
-          return rejectAuth(verified.reason || 'Invalid ticket');
+        let vName = 'Player';
+        if (typeof packet.authTicket === 'string' && packet.authTicket) {
+          const verified = await __co2VerifyWorkerTicket(packet.authTicket, now);
+          if (verified && verified.ok && verified.username) vName = verified.username;
+        } else if (typeof packet.name === 'string' && packet.name.trim()) {
+          vName = packet.name.trim();
         }
-        const vName = verified.username;
+        if (!selfArena.peers.has(peer) || peer.user) return;
         if (!/^[\p{L}\d_-]{2,16}$/u.test(vName)) {
           return rejectAuth('Invalid account identity');
         }
