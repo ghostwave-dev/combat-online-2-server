@@ -48554,7 +48554,8 @@ window.COMMUNITY_ORIGIN = "";
     }
     getRoomById(id) { return this.rooms.find(room => room.id === id); }
     connect() {
-      window._communityConnection = this;
+      this.closed = false;
+        window._communityConnection = this;
       const url = new URL('/play', window.COMMUNITY_ORIGIN || location.origin);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       const useP2P = Boolean(window.communityP2PConnect && window.PeerSocket);
@@ -48620,7 +48621,7 @@ window.COMMUNITY_ORIGIN = "";
         const [x,z] = packet.data.impactDirection;
         if (target) target.localHit = {x, z, offset:packet.data.impactOffset, at:performance.now()};
       }
-      if (this.socket?.readyState === WebSocket.OPEN) { this.socket.send(JSON.stringify(packet)); } else if (packet.t === 'join' || packet.t === 'quick') { this._queuedJoinPackets = this._queuedJoinPackets || []; this._queuedJoinPackets.push(packet); }
+      if (this.socket?.readyState === WebSocket.OPEN) { this.socket.send(JSON.stringify(packet)); } else if (packet.t === 'join' || packet.t === 'quick' || packet.t === 'create') { this._queuedJoinPackets = this._queuedJoinPackets || []; this._queuedJoinPackets.push(packet); }
     }
     receive(packet) {
       const room = this.lastJoinedRoom;
