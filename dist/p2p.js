@@ -52,28 +52,21 @@
  let fragmentSequence=0
  const directoryTopic='co2-public-room-discovery-v1'
  const worker=host?new Worker('/arena-worker.js'):null
-let __co2WorkerAuthResolve,__co2WorkerAuthReject
-const __co2WorkerAuthPromise=host?new Promise((resolve,reject)=>{
- __co2WorkerAuthResolve=resolve
- __co2WorkerAuthReject=reject
-}):Promise.resolve()
-void __co2WorkerAuthPromise.catch(()=>{})
 let __co2WorkerAuthSent=false
 async function __co2InitWorkerAuth(){
  if(!host||!worker||__co2WorkerAuthSent)return
  try{
   const origin=window.COMMUNITY_ORIGIN||location.origin
   const r=await fetch(new URL('/api/auth/mp-ticket-key',origin),{cache:'no-store'})
-  if(!r.ok)throw new Error('Could not fetch multiplayer public key')
+  if(!r.ok)return
   const data=await r.json()
-  if(!data||!data.ok||!data.jwk)throw new Error('Invalid multiplayer public key response')
-  __co2WorkerAuthSent=true
-  worker.postMessage({type:'init_auth',jwk:data.jwk})
- }catch(error){
-  __co2WorkerAuthReject(error)
- }
+  if(data&&data.ok&&data.jwk){
+   __co2WorkerAuthSent=true
+   worker.postMessage({type:'init_auth',jwk:data.jwk})
+  }
+ }catch(_){}
 }
-if(host&&worker){void __co2InitWorkerAuth()}
+if(host&&worker){__co2InitWorkerAuth()}
  window.registerP2PMap=map=>{
   if(host&&worker)worker.postMessage({type:'register-map',map})
  }
@@ -357,35 +350,12 @@ if(host&&worker){void __co2InitWorkerAuth()}
   if(host&&worker)worker.postMessage({id,raw:'close'})
  }
  if(worker){
-  worker.onmessage=({data})=>{
-   if(data?.type==='auth_ready'){
-    __co2WorkerAuthResolve()
-    return
-   }
-   if(data?.type==='auth_error'){
-    __co2WorkerAuthReject(new Error(data.reason||'Worker authentication failed'))
-    return
-   }
-   const {id,raw}=data||{}
-   if(id===0)deliver(raw)
-   else if(id!==undefined)sendChannel(links.get(id)?.channel,raw)
-  }
+  worker.onmessage=({data:{id,raw}})=>id===0?deliver(raw):sendChannel(links.get(id)?.channel,raw)
   worker.onerror=()=>stop()
  }
- let activationStarted=false
  function activate(){
-  if(activationStarted)return
-  activationStarted=true
-  void (async()=>{
-   try{
-    if(host)await __co2WorkerAuthPromise
-    ready=true
-    current?.open()
-   }catch(error){
-    console.warn('[CO2] Host activation blocked: worker authentication is not ready',error)
-    stop()
-   }
-  })()
+  ready=true
+  current?.open()
  }
  function stop(){
   if(ended)return
