@@ -4009,11 +4009,11 @@ MainMenu.prototype.initialize = function () {
   this.StatusWindow = this.app.root.children[0].children[1].findByName("Status");
   this.StatusClose = this.app.root.children[0].children[1].findByName("StatusClose");
   this.StatusClose.button.on("click", function (_argument305) {
-    true !== this.DisableButtons && (this.StartDisableButtons(), this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), this.SmartFoxServer.ForceDisconnect());
+    true !== this.DisableButtons && (this.StartDisableButtons(), this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), (this.SmartFoxServer.__co2StopOwnConnPing && this.SmartFoxServer.__co2StopOwnConnPing(), this.SmartFoxServer.ForceDisconnect()));
   }.bind(this));
   this.StatusButton = this.app.root.children[0].children[1].findByName("StatusButton");
   this.StatusButton.button.on("click", function (_argument306) {
-    true !== this.DisableButtons && (this.StartDisableButtons(), this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), this.Region.OpenSelectRegion(), this.Region.LoadAllPlayers(), this.entity.sound.play("Button"), this.SmartFoxServer.ForceDisconnect());
+    true !== this.DisableButtons && (this.StartDisableButtons(), this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), this.Region.OpenSelectRegion(), this.Region.LoadAllPlayers(), this.entity.sound.play("Button"), (this.SmartFoxServer.__co2StopOwnConnPing && this.SmartFoxServer.__co2StopOwnConnPing(), this.SmartFoxServer.ForceDisconnect()));
   }.bind(this));
   this.LobbyWindow = this.app.root.children[0].children[1].findByName("Lobby");
   this.DiscordBtn = this.app.root.children[0].children[1].findByName("DiscordBtn");
@@ -4371,7 +4371,7 @@ MainMenu.prototype.initialize = function () {
     _value440(window.CrazyGames.SDK.game.settings);
     window.CrazyGames.SDK.game.addSettingsChangeListener(_value440);
     window.CrazyGames.SDK.user.addAuthListener(_argument325 => {
-      _argument325 ? alredyLogin || (console.log("[CrazyGames] Sesión iniciada:", _argument325.username), _value387.Account.LoginWithCrazyGames()) : alredyLogin && (console.log("[CrazyGames] Cierre de sesión detectado desde el portal. Cambiando a Guest..."), _value387.Account.LoadGuestInfo(), islogging = 2);
+      _argument325 ? alredyLogin || (console.log("[CrazyGames] Sesión iniciada:", _argument325.username), _value387.Account.LoginWithCrazyGames()) : alredyLogin && (console.log("[CrazyGames] Cierre de sesión detectado desde el portal. Cambiando a Guest..."), islogging = 2);
     });
     (window.CrazyGames.SDK.game.isInstantMultiplayer || _flag11) && (GetRoomsWithMapId = "", CustomRegion = "", RoomCode = "", console.log("[CrazyGames] Instant Multiplayer activado."), this.Region.AutoQuickPlay = true, this.OpenStatus("SEARCHING FOR MATCH.."), false === this.InGameResourcesDownloaded && (console.log("[CrazyGames] Esperando descarga de assets antes de entrar a Instant Multiplayer..."), this.OpenDownloadingUI()));
     this.cgJoinListener = _argument326 => {
@@ -4403,7 +4403,6 @@ MainMenu.prototype.initialize = function () {
       _argument327 && !alredyLogin ? (console.log("[CrazyGames] Usuario detectado automáticamente:", _argument327.username), _value387.Account.LoginWithCrazyGames()) : _argument327 || (console.log("[CrazyGames] Sin sesión activa. Cargando modo Guest..."), _value387.Account.LoadGuestInfo(), islogging = 2);
     })["catch"](_argument328 => {
       console.warn("[CrazyGames] Error verificando usuario:", _argument328);
-      _value387.Account.LoadGuestInfo();
       islogging = 2;
     });
   })["catch"](_argument329 => {
@@ -5294,9 +5293,9 @@ MainMenu.prototype.OpenCreateRoomWindow = function (_argument419, _argument420, 
 MainMenu.prototype.CheckEventButton = function (_argument430, _argument431) {
   IsMobile || this.CreateEvent("CHECK", _argument430, _argument431);
 };
-MainMenu.prototype.JoinRoomFromButton = function (_argument432, _argument433) {
+MainMenu.prototype.JoinRoomFromButton = function (_argument432, _argument433) { try { const _u = new URL(window.location.href); const _rid = (_argument432 && (_argument432._id || _argument432.id)) || ""; const _rcode = (_argument432 && (_argument432._code || _argument432.code)) || ""; if (_rid || _rcode) { if (_rid) _u.searchParams.set("id", String(_rid)); if (_rcode) _u.searchParams.set("code", String(_rcode)); if (window.location.href !== _u.toString()) { this.CloseStatus && this.CloseStatus(); window.location.assign(_u.toString()); return; } } } catch (_) {}
   if (this.JoinRoomCurrentPassword = _argument433[1], this.JoinRoomCurrentPassword) return this.JoinRoomCallback = null, this.JoinRoomCallback = function () {
-    this.OpenStatus("JOINING ROOM..");
+    this.CloseStatus && this.CloseStatus();
     this.SmartFoxServer.TryJoinRoom(_argument432);
     this.SetInteractable(this.RoomInfoWindowJoinBtn.element, false);
     setTimeout(function () {
@@ -5306,7 +5305,7 @@ MainMenu.prototype.JoinRoomFromButton = function (_argument432, _argument433) {
   this.JoinRoom2Callback = null;
   this.JoinRoom2Callback = function () {
     this.SmartFoxServer.TryJoinRoom(_argument432);
-    this.OpenStatus("JOINING ROOM..");
+    this.CloseStatus && this.CloseStatus();
     this.RoomInfoWindow.enabled = false;
     this.SetInputs("absolute");
     this.SetInteractable(this.RoomInfoWindowJoinBtn.element, false);
@@ -5746,7 +5745,7 @@ MainMenu.prototype.update = function (_argument505) {
     this.MapsTags = "";
   }
   true === poki_init && ((!(true === IsMobile && false === IsTablet) || "Lobby" === CurrentWindow) && false === this.DownloadUI.enabled && false === this.background.enabled && false === watchingAds && false === watchingAdsReward ? false === this.bannerShowing && this.ToggleDynamicBanner(true) : true === this.bannerShowing && this.ToggleDynamicBanner(false));
-  if ("LatestMaps" === this.currenGalleryMode && false === IsPoki && (this.ApprovedMapsOnlyCheckbox && (this.ApprovedMapsOnlyCheckbox.enabled = true), true !== this.RoomInfoWindow.enabled && true !== this.Mods.RewardPopup.enabled && true !== this.EnterPasswordWindow.enabled && true !== this.Popup.PopupWindow.enabled && true !== this.CreateEventWindow.enabled && true !== this.StatusWindow.enabled && true !== this.DownloadUI.enabled || this.ApprovedMapsOnlyCheckbox && true === this.ApprovedMapsOnlyCheckbox.enabled && (this.ApprovedMapsOnlyCheckbox.enabled = false)), true === this.StatusWindow.enabled ? (this.timer += _argument505, this.timer >= 12 && ("CREATING ROOM.." === this.StatusText.element.text || "JOINING ROOM.." === this.StatusText.element.text ? (this.timer = 0, this.OpenStatus("THE SERVER IS TAKING A LONG TIME TO RESPOND.."), this.StatusButton.enabled = true, this.StatusClose.enabled = true, this.Region.GetServers()) : (this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), this.SmartFoxServer.ForceDisconnect(), this.timer = 0))) : this.timer = 0, true === this.DownloadUI.enabled && (this.loadedCount === this.lastLoadedCount && false === this.InGameResourcesDownloaded ? (this.progressStuckTime += _argument505, this.progressStuckTime >= 10 && this.enablePlayAnyway()) : (this.progressStuckTime = 0, this.lastLoadedCount = this.loadedCount)), true === this.maplistWaitingResponse ? (this.maplistWaitingResponseTimer += _argument505, this.maplistWaitingResponseTimer >= 8 && (this.maplistWaitingResponseTimer = 0, this.maplistWaitingResponse = false)) : this.maplistWaitingResponseTimer = 0, true === this.FadeUI.enabled && true === this.StartFade) {
+  if ("LatestMaps" === this.currenGalleryMode && false === IsPoki && (this.ApprovedMapsOnlyCheckbox && (this.ApprovedMapsOnlyCheckbox.enabled = true), true !== this.RoomInfoWindow.enabled && true !== this.Mods.RewardPopup.enabled && true !== this.EnterPasswordWindow.enabled && true !== this.Popup.PopupWindow.enabled && true !== this.CreateEventWindow.enabled && true !== this.StatusWindow.enabled && true !== this.DownloadUI.enabled || this.ApprovedMapsOnlyCheckbox && true === this.ApprovedMapsOnlyCheckbox.enabled && (this.ApprovedMapsOnlyCheckbox.enabled = false)), true === this.StatusWindow.enabled ? (this.timer += _argument505, this.timer >= 12 && ("CREATING ROOM.." === this.StatusText.element.text || "JOINING ROOM.." === this.StatusText.element.text ? (this.timer = 0, this.OpenStatus("THE SERVER IS TAKING A LONG TIME TO RESPOND.."), this.StatusButton.enabled = true, this.StatusClose.enabled = true, this.Region.GetServers()) : (this.CloseStatus(), this.RoomInfoWindow.enabled = false, this.SetInputs("absolute"), (this.SmartFoxServer.__co2StopOwnConnPing && this.SmartFoxServer.__co2StopOwnConnPing(), this.SmartFoxServer.ForceDisconnect()), this.timer = 0))) : this.timer = 0, true === this.DownloadUI.enabled && (this.loadedCount === this.lastLoadedCount && false === this.InGameResourcesDownloaded ? (this.progressStuckTime += _argument505, this.progressStuckTime >= 10 && this.enablePlayAnyway()) : (this.progressStuckTime = 0, this.lastLoadedCount = this.loadedCount)), true === this.maplistWaitingResponse ? (this.maplistWaitingResponseTimer += _argument505, this.maplistWaitingResponseTimer >= 8 && (this.maplistWaitingResponseTimer = 0, this.maplistWaitingResponse = false)) : this.maplistWaitingResponseTimer = 0, true === this.FadeUI.enabled && true === this.StartFade) {
     let _opacity = this.FadeUI.element.opacity;
     this.FadeUI.element.opacity -= _opacity > 0.8 ? 0.75 * _argument505 : _opacity > 0.6 ? 1 * _argument505 : _opacity > 0.4 ? 1.25 * _argument505 : 1.5 * _argument505;
     this.FadeUI.element.opacity <= 0 && (this.FadeUI.enabled = false);
@@ -6215,7 +6214,6 @@ Account.prototype.initialize = function () {
   setTimeout(function () {
     try {
       // La cuenta antigua no es una credencial del servidor comunitario.
-      this.LoadGuestInfo();
       islogging = 2;
     } catch (_value652) {
       console.log("storage is disabled");
@@ -6416,7 +6414,7 @@ Account.prototype.Login = function () {
               "Account" === CurrentWindow && this.MainMenu.OpenStatus("signing in to your account..");
               self_account = this;
               var _value685 = MD5(_value683 + _value684 + secret_key);
-              pc.http.post("https://combatonline2.com/content/_PHP/Login.php", {
+              pc.http.post("/content/_PHP/Login.php", {
                 name: _value683,
                 password: _value684,
                 hash: _value685
@@ -6729,9 +6727,9 @@ Account.prototype.LoadGuestInfo = function () {
   this.MainMenu.CanCreateEvents = false;
 };
 Account.prototype.LoadProfileInfo = function () {
-  if (false === IsPoki && (this.Options.OptionsAvatarUploadInput.enabled = true), this.MainMenu.SetInteractable(this.Clan.CreateClanBtn.element, true), this.AccountText.enabled = true, false === IsMobile ? (this.ProfileLogoutBtn.enabled = true, true === CrazyGames_SDK && (this.AccountLogoutBtn.enabled = false, this.ProfileLogoutBtn.enabled = false)) : (true === CrazyGames_SDK ? this.AccountProfileBtn.enabled = true : this.AccountLogoutBtn.enabled = true, this.AccountText.enabled = false), this.AccountBtnLoading.enabled = false, alredyLogin = true, isLogging = false, isRegistering = false, this.isLogged = true, this.AccountText.element.text = "[color=\"#ffae00\"]ACCOUNT[/color]", true === CrazyGames_SDK && this.CGLoginIcon && (this.CGLoginIcon.enabled = false, this.AccountText.setLocalPosition(60, this.AccountText.getLocalPosition().y, this.AccountText.getLocalPosition().z)), false === CrazyGames_SDK) {
+  if (false === IsPoki && (this.Options.OptionsAvatarUploadInput.enabled = true), this.MainMenu.SetInteractable(this.Clan.CreateClanBtn.element, true), this.AccountText.enabled = true, false === IsMobile ? (this.ProfileLogoutBtn.enabled = true, true === CrazyGames_SDK && (this.AccountLogoutBtn.enabled = false, this.ProfileLogoutBtn.enabled = false)) : (true === CrazyGames_SDK ? this.AccountProfileBtn.enabled = true : this.AccountLogoutBtn.enabled = true, this.AccountText.enabled = false), this.AccountBtnLoading.enabled = false, alredyLogin = true, isLogging = false, isRegistering = false, this.isLogged = true, this.AccountText.element.text = (this.username ? "[color=\"#ffae00\"]" + String(this.username).toUpperCase() + "[/color]" : "[color=\"#ffae00\"]ACCOUNT[/color]"), true === CrazyGames_SDK && this.CGLoginIcon && (this.CGLoginIcon.enabled = false, this.AccountText.setLocalPosition(60, this.AccountText.getLocalPosition().y, this.AccountText.getLocalPosition().z)), false === CrazyGames_SDK) {
     this.username = "";
-    this.UsernameInput.script.input.element ? this.username = this.UsernameInput.script.input.element.value : this.username = this.UsernameInput.script.input.value;
+    const __inputUser = this.UsernameInput && this.UsernameInput.script && this.UsernameInput.script.input   ? (this.UsernameInput.script.input.element ? this.UsernameInput.script.input.element.value : this.UsernameInput.script.input.value)   : ""; let __savedUser = ""; try { const s = typeof readSession === "function" ? readSession() : null; __savedUser = (s && s.username) || localStorage.getItem("Username") || ""; } catch (_) {} this.username = (__inputUser || this.username || __savedUser || "").trim();
     this.user_password = "";
     this.UsernameInput.script.input.element ? this.user_password = this.PasswordInput.script.input.element.value : this.user_password = this.PasswordInput.script.input.value;
     try {
@@ -7966,7 +7964,7 @@ Ranking.prototype.GetRanking = function () {
     value: _value837,
     offset: this.currentRankingOffset
   }, function (_argument766, _argument767) {
-    if (_argument766) return console.log(_argument766), self_ranking.LoadingRankingMessage("RANKING UNAVAILABLE..", false), self_ranking.rankingWaitingResponse = false, void (self_ranking.isFetchingRanking = false);
+    if (_argument766) return console.log(_argument766), self_ranking.LoadingRankingMessage("NETWORK ERROR. TRY LATER..", false), self_ranking.rankingWaitingResponse = false, void (self_ranking.isFetchingRanking = false);
     if (!_argument767 || !_argument767.includes("|") || !_argument767.includes("/")) return self_ranking.LoadingRankingMessage("NO RANKING FOUND..", false), self_ranking.rankingWaitingResponse = false, void (self_ranking.isFetchingRanking = false);
     self_ranking.CloseLoadingRankingMessage();
     let _value838 = _argument767.trim().split("/").filter(_argument768 => "" !== _argument768.trim());
@@ -9355,8 +9353,10 @@ Region.prototype.TryGetRoomsLoaded = function (_argument916) {
 };
 Region.prototype.ConnectToRegion = function (_argument918, _argument919) {
   if ("LOADING ROOMS.." === this.MainMenu.RoomStatusText.element.text && this.lastRegion === _argument918) return;
+  this.stopAllGetServerRooms();
   this.MainMenu.DisableAllGalleries();
   this.rooms = [];
+  this.currentRooms = [];
   this.totalPages = 0;
   this.currentPageIndex = 0;
   var _value1061 = this.GetServersFromRegion(_argument918);
@@ -9377,7 +9377,7 @@ Region.prototype.ConnectToRegion = function (_argument918, _argument919) {
   clearTimeout(this.connectToRegionTimeout);
   this.LobbyStatusText.enabled = false;
   setTimeout(function () {
-    GetRoomsWithMapId && (this.MainMenu.BrowserMapsBtn.enabled = false, this.MainMenu.MyMapsBtn.enabled = false, this.MainMenu.FavoritesMapsButton.enabled = false, this.MainMenu.SearchGameModeSelect.enabled = false, this.MainMenu.CustomCreateRoomBtn.enabled = true);
+    GetRoomsWithMapId && (this.MainMenu.BrowserMapsBtn.enabled = false, this.MainMenu.MyMapsBtn.enabled = false, this.MainMenu.FavoritesMapsButton.enabled = false, this.MainMenu.SearchGameModeSelect.enabled = false, (window.clearP2PRoomUrl && window.clearP2PRoomUrl()), this.MainMenu.CustomCreateRoomBtn.enabled = true);
   }.bind(this), 20);
   let _value1062 = 0,
     _value1063 = function () {
@@ -9524,6 +9524,14 @@ Region.prototype.stopAllGetServerRooms = function () {
 };
 Region.prototype.GetRooms = function (_argument933, _argument934, _argument935) {
   this.serversResponded++;
+  if (!Array.isArray(_argument933) || _argument933.length === 0) {
+    if (this.serversResponded >= (this.expectedServers || 1)) {
+      this.rooms = [];
+      this.currentRooms = [];
+      this.MainMenu && this.MainMenu.DisableAllGalleries && this.MainMenu.DisableAllGalleries();
+    }
+    return;
+  }
   let _items21 = [];
   for (let _value1107 = _argument933.length - 1; _value1107 >= 0; _value1107--) {
     let _value1108 = _argument933[_value1107];
@@ -9713,7 +9721,7 @@ Region.prototype.FindSpecialRoom = function () {
 };
 Region.prototype.StartQuickPlay = function () {
   // Se decide al llegar al servidor. El listado puede llevar minutos abierto.
-  this.MainMenu.OpenStatus("JOINING ROOM..");
+  this.MainMenu.CloseStatus && this.MainMenu.CloseStatus();
   this.SmartFoxServer.ConnectMode = "QuickPlay";
   this.SmartFoxServer.Connect("community");
 };
@@ -9799,7 +9807,31 @@ GetServerRooms.prototype.onConnection = function (_argument965) {
     var _value1182 = new SFS2X.SFSObject();
     _value1182.putUtfString("pass", "");
     this.sfs.send(new SFS2X.LoginRequest("", "", _value1182));
-  } else this.remove();
+  } else {
+    var self = this;
+    var base = (this.ip && this.ip !== "community")
+      ? (this.ip.startsWith("http") ? this.ip : "https://" + this.ip)
+      : (window.COMMUNITY_ORIGIN || location.origin);
+    fetch(base.replace(/\/$/, "") + "/api/rooms", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rooms) {
+        var list = Array.isArray(rooms) ? rooms.map(function (rm) {
+          return {
+            _name: rm.name || (rm.mapName ? ("|" + rm.mapName + "|FFA|0|" + (rm.code || rm.id || "")) : ""),
+            _userCount: Number(rm.players ?? rm.userCount ?? 0),
+            _maxUsers: Number(rm.maxPlayers ?? rm.capacity ?? 8),
+            servercountry: self.servercountry,
+            roomId: rm.id,
+            _isGame: true
+          };
+        }) : [];
+        self.Region && self.Region.GetRooms && self.Region.GetRooms(list, self.ip, self.servercountry);
+      })
+      .catch(function () {
+        self.Region && self.Region.GetRooms && self.Region.GetRooms([], self.ip, self.servercountry);
+      })
+      .finally(function () { self.remove(); });
+  }
 };
 GetServerRooms.prototype.onConnectionLost = function (_argument966) {};
 GetServerRooms.prototype.onLogin = function (_argument967) {
@@ -11057,10 +11089,10 @@ GunBehaviour.prototype.MachineGunFire = function (_argument1006) {
     if (this.NextShootAllowedAt -= _argument1006, !(this.NextShootAllowedAt >= 0)) {
       this.Shooting = false;
       !_app3.mouse.isPressed(pc.MOUSEBUTTON_LEFT) && true !== MouseLeft && true !== MouseLeft_2 || false !== this.GameController.RoundEndUI.enabled ? this.TimePressedLeftClick = 0 : (this.Shooting = true, this.TimePressedLeftClick += _argument1006);
-      (true === this.reshoot || true === this.FirstPersonMovement.running || true === this.Reloading || -1 !== this.Readytimer || true === this.FirstPersonMovement.crawling || this.FirstPersonMovement.onladder) && (this.Shooting = false);
+      (true === this.reshoot || true === this.Reloading || -1 !== this.Readytimer || true === this.FirstPersonMovement.crawling || this.FirstPersonMovement.onladder) && (this.Shooting = false);
       var _FireRate = this.FireRate;
       if (true === this.aiming && (_FireRate = 1.15 * this.FireRate), true === this.Shooting) {
-        if (true === this.WeaponManager.disableNextShoot && false === IsMobile) return this.WeaponManager.disableNextShoot = false, void this.ReEnableCanShoot();
+        if (true === this.WeaponManager.disableNextShoot && false === IsMobile) this.WeaponManager.disableNextShoot = false;
         this.NextShootAllowedAt < 0 && (this.NextShootAllowedAt = _FireRate, this.LoadedBullets <= 0 && this.BulletInventory <= 0 ? (this.entity.sound.play("NoAmmo"), this.Shooting = false) : this.Shooting && (this.WeaponManager.DoRecoil(this.recoilForce, this.recoilForce2), this.SmartFoxServer.SendFireRateShot(this.entity.name), this.RaycastBullet(1000), this.LoadedBullets -= 1, this.MuzzleFlash(), this.GameManager.PlayWeaponFireSound(this.entity.name)));
       }
     }
@@ -11087,12 +11119,12 @@ GunBehaviour.prototype.SingleFire = function (_argument1008) {
       var _app4 = this.app;
       if (this.NextShootAllowedAt -= _argument1008, !(this.NextShootAllowedAt >= 0)) {
         var _flag29 = true;
-        if ((true === this.reshoot || true === this.FirstPersonMovement.running || true === this.Reloading || -1 !== this.Readytimer || true === this.FirstPersonMovement.crawling || this.FirstPersonMovement.onladder) && (_flag29 = false), "SOCCERJAM" === this.SmartFoxServer.CurrentGameMode && (_flag29 = true), true !== _flag29 || !_app4.mouse.isPressed(pc.MOUSEBUTTON_LEFT) && true !== MouseLeft && true !== MouseLeft_2 || false !== this.GameController.RoundEndUI.enabled) {
+        if ((true === this.reshoot || true === this.Reloading || -1 !== this.Readytimer || true === this.FirstPersonMovement.crawling || this.FirstPersonMovement.onladder) && (_flag29 = false), "SOCCERJAM" === this.SmartFoxServer.CurrentGameMode && (_flag29 = true), true !== _flag29 || !_app4.mouse.isPressed(pc.MOUSEBUTTON_LEFT) && true !== MouseLeft && true !== MouseLeft_2 || false !== this.GameController.RoundEndUI.enabled) {
           this.TimePressedLeftClick = 0;
           this.firepressed = false;
         } else {
           if (this.NextShootAllowedAt < 0 && (false === this.firepressed || true === IsMobile)) {
-            if (true === this.WeaponManager.disableNextShoot && false === IsMobile) return this.WeaponManager.disableNextShoot = false, void this.ReEnableCanShoot();
+            if (true === this.WeaponManager.disableNextShoot && false === IsMobile) this.WeaponManager.disableNextShoot = false;
             if (this.NextShootAllowedAt = this.FireRate, this.LoadedBullets <= 0 && this.BulletInventory <= 0) {
               this.entity.sound.play("NoAmmo");
               this.Shooting = false;
@@ -20827,8 +20859,59 @@ SmartFoxServer.prototype.onPingPong = function (_argument1928) {
   _items89.push(new SFS2X.SFSUserVariable("Ping", _value2150));
   this.sfs.send(new SFS2X.SetUserVariablesRequest(_items89));
 };
+SmartFoxServer.prototype.__co2OwnConnPing = function () {
+  if (this.__co2OwnConnPingTimer) return;
+  this.__co2OwnConnPingStarted = true;
+  const self = this;
+  const samples = [];
+  const pingUrl = window.location.origin + '/content/_PHP/GetXP.php';
+  this.__co2OwnConnPingTimer = setInterval(async () => {
+    try {
+      const t0 = performance.now();
+      await fetch(pingUrl, { method: 'HEAD', cache: 'no-store', referrerPolicy: 'no-referrer' });
+      let rawMs = Math.round(performance.now() - t0);
+      if (!Number.isFinite(rawMs) || rawMs < 1) rawMs = 12;
+      if (rawMs > 999) rawMs = 999;
+      samples.push(rawMs);
+      if (samples.length > 6) samples.shift();
+      const pingMs = Math.min(999, Math.max(1, Math.round(samples.reduce((a, b) => a + b, 0) / samples.length)));
+      if (self && self.sfs && typeof SFS2X !== 'undefined' && self.sfs.send && self.sfs.mySelf) {
+        self.sfs.send(new SFS2X.SetUserVariablesRequest([new SFS2X.SFSUserVariable("Ping", pingMs)])); if (self && self.socket && self.socket.readyState === 1) { try { self.socket.send(JSON.stringify({t:"vars", data:{Ping:pingMs}})); } catch (_) {} }
+      }
+      const me = self?.sfs?.mySelf || self?.mySelf;
+      if (me) {
+        if (typeof me.setVariable === 'function') {
+          me.setVariable("Ping", pingMs);
+        } else if (me.vars && typeof me.vars.set === 'function') {
+          me.vars.set("Ping", { type: "int", value: pingMs });
+        } else if (me.vars && typeof me.vars === "object") {
+          me.vars.Ping = { type: "int", value: pingMs };
+        }
+      }
+      if (Array.isArray(self?.PlayerListUI_temp)) {
+        for (const row of self.PlayerListUI_temp) {
+          const pingCell = row?.children?.[8];
+          const nameText = row?.children?.[5]?.element?.text;
+          if (pingCell?.element && (!me?.name || !nameText || nameText === me.name)) {
+            pingCell.element.text = String(pingMs);
+          }
+        }
+      }
+      if (self && self.app && self.app.root && typeof self.app.root.find === 'function') {
+        const list = self.app.root.find(n => n && n.name && /ping/i.test(n.name) && n.element && typeof n.element.text !== 'undefined');
+        if (Array.isArray(list)) {
+          for (const el of list) {
+            if (/^\d+$/.test(String(el.element.text).trim())) el.element.text = String(pingMs);
+          }
+        }
+      }
+    } catch (_) {}
+  }, 5000);
+};
+
 SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argument1930) {
   if (!_argument1930 || !_argument1929) return;
+  this.__co2OwnConnPing && this.__co2OwnConnPing();
   let _value2151 = _argument1930.children[2],
     _value2152 = _argument1930.children[3],
     _value2153 = _argument1930.children[4],
@@ -20853,14 +20936,19 @@ SmartFoxServer.prototype.SetInfoToPlayerListUI = function (_argument1929, _argum
   _argument1929.containsVariable("Deaths") && (_value2163 = _argument1929.getVariable("Deaths").value);
   _value2156.element.text = _value2163;
   var _value2164 = 0;
-  _argument1929.containsVariable("Ping") && "int" === _argument1929.getVariable("Ping").type && (_value2164 = _argument1929.getVariable("Ping").value) >= 999 && (_value2164 = 999);
+  const _pingVar = _argument1929.containsVariable && _argument1929.containsVariable("Ping") ? _argument1929.getVariable("Ping") : null;
+  const _pingRaw = _pingVar ? _pingVar.value : (_argument1929.vars && (typeof _argument1929.vars.get === "function" ? _argument1929.vars.get("Ping") : _argument1929.vars.Ping));
+  const _pingNum = typeof _pingRaw === "object" && _pingRaw !== null ? _pingRaw.value : _pingRaw;
+  if (Number.isFinite(Number(_pingNum)) && Number(_pingNum) > 0) {
+    _value2164 = Math.min(999, Math.ceil(Number(_pingNum)));
+  }
   _value2157.element.text = _value2164;
   _value2151.button.on("click", function () {
     if (true === this.Menu.script.mainMenu.DisableButtons) return;
     this.Menu.script.mainMenu.StartDisableButtons();
     let _value2165 = 0;
     _argument1929.containsVariable("Id") && "string" === _argument1929.getVariable("Id").type && _argument1929.getVariable("Id").value && (_value2165 = _argument1929.getVariable("Id").value);
-    0 !== _value2165 ? this.GameController.GetUserInfo(_value2165, _value2159) : (this.GameController.OpenUserInfo(0, "", _argument1929.name, "Player", 0, 0, 0, _value2160, "", "", true), this.GameController.LastPlayerSelected = _argument1929.name);
+    0 !== _value2165 ? this.GameController.GetUserInfo(_value2165, _value2159, _argument1929.name) : (this.GameController.OpenUserInfo(0, "", _argument1929.name, "Player", 0, 0, 0, _value2160, "", "", true), this.GameController.LastPlayerSelected = _argument1929.name);
   }.bind(this));
 };
 SmartFoxServer.prototype.LoadPlayerList = function () {
@@ -21582,7 +21670,7 @@ SmartFoxServer.prototype.GetHealth = function () {
   }
 };
 SmartFoxServer.prototype.TryCreateRoom = function (_argument1989, _argument1990, _argument1991, _argument1992, _argument1993, _argument1994, _argument1995, _argument1996, _argument1997) {
-  this.ConnectMode = "CreateRoom";
+  try { if (window.communityP2PJoinTimer) { clearTimeout(window.communityP2PJoinTimer); window.communityP2PJoinTimer = null; } const _u = new URL(window.location.href); _u.searchParams.delete("room"); _u.searchParams.delete("id"); _u.searchParams.delete("code"); _u.searchParams.set("role", "host"); history.replaceState(null, "", _u.toString()); } catch (_) {} this.ConnectMode = "CreateRoom";
   this.Preview = _argument1989;
   this.GameMode = _argument1990;
   this.MapSettings = _argument1991;
@@ -21668,7 +21756,23 @@ SmartFoxServer.prototype.Login = function (_argument2002) {
   });
 };
 SmartFoxServer.prototype.onConnection = function (_argument2005) {
-  _argument2005.success ? (console.log("Connected to server!"), this.Login()) : (console.log("Connection failed: " + (_argument2005.errorMessage ? _argument2005.errorMessage + " (" + _argument2005.errorCode + ")" : "Is the server running at all?")), this.Menu.script.popup.OpenPopup("ERROR", "UNABLE TO CONNECT TO THIS SERVER."), this.Disconnect(false));
+  if (_argument2005.success) {
+    console.log("Connected to server!");
+    this.Login();
+    return;
+  }
+  const detail = _argument2005.errorMessage ? _argument2005.errorMessage + " (" + _argument2005.errorCode + ")" : "Is the server running at all?";
+  console.warn("[CO2][SFS] Connection failed:", detail, { mode: this.ConnectMode, ip: this.LastIp, mapId: this.Id });
+  try {
+    this.Menu && this.Menu.script && this.Menu.script.mainMenu && this.Menu.script.mainMenu.CloseStatus && this.Menu.script.mainMenu.CloseStatus();
+  } catch (_) {}
+  if ("CreateRoom" === this.ConnectMode && window.registerP2PMap && this.MapSettings && this.MapObjects) {
+    console.warn("[CO2][SFS] CreateRoom SFS2X unavailable; host P2P map is registered for map", this.Id);
+    this.Menu.script.popup.OpenPopup("HOST MODE", "SFS2X SERVER UNREACHABLE (" + (this.LastIp || "community") + "). ROOM CREATION COULD NOT COMPLETE VIA SFS2X.");
+  } else {
+    this.Menu.script.popup.OpenPopup("ERROR", "UNABLE TO CONNECT TO THIS SERVER.");
+  }
+  this.Disconnect(false);
 };
 SmartFoxServer.prototype.onConnectionLost = function (_argument2006) {
   console.log("Disconnection occurred; reason is: " + _argument2006.reason);
@@ -22676,7 +22780,8 @@ SmartFoxServer.prototype.SendParkourEnd = function () {
     _value2530 = parseInt(_value2529[5]),
     _value2531 = parseInt(this.ParkourTime);
   this.PreParkour(_name24, _user_password19, _value2530, _value2531);
-  this.ParkourTime = 0;
+  const _fmtPkTime = (sec) => { const n = Math.max(0, parseInt(sec, 10) || 0); const h = Math.floor(n / 3600); const m = Math.floor((n % 3600) / 60); const rem = n % 60; const mm = String(m).padStart(2, "0"); const ss = String(rem).padStart(2, "0"); return h > 0 ? (h + ":" + mm + ":" + ss) : (mm + ":" + ss); }; const _pkMsg = "[color=\"#38BDF8\"]" + (_name24 || "Player") + "[/color][color=\"#FFFFFF\"] completed the parkour in [/color][color=\"#FFE357\"]" + _fmtPkTime(_value2531) + "[/color]"; try { this.AddChatMessage ? this.AddChatMessage(_pkMsg) : (this.onPublicMessage && this.onPublicMessage({ getMessage: () => _pkMsg, getSender: () => ({ name: _name24 || "Server" }) })); } catch {} try { const _pkBoard = this.GameController && (this.GameController.ParkourRecords || this.GameController.AllParkourRecords); const _pkTxt = _pkBoard && (_pkBoard.element || (_pkBoard.findByName && _pkBoard.findByName("Text")?.element)); if (_pkTxt) _pkTxt.text = _pkMsg; } catch {} try { const _candId = (this.MapId ?? this.Id ?? (this.MapSettings && this.MapSettings.MapId) ?? new URLSearchParams(window.location.search).get("mapid") ?? new URLSearchParams(window.location.search).get("mapId") ?? (Number.isFinite(_value2530) && _value2530 > 0 ? _value2530 : null) ?? new URLSearchParams(window.location.search).get("room") ?? "default"); const _pkMid = String(_candId); if (_value2531 > 0) { const _pkKey = "co2_parkour_best_" + _pkMid; const _prevBest = parseInt(window.localStorage.getItem(_pkKey) || "0", 10); if (!_prevBest || _value2531 < _prevBest) { window.localStorage.setItem(_pkKey, String(_value2531)); } const _curBest = parseInt(window.localStorage.getItem(_pkKey) || String(_value2531), 10); const _bestMsg = "[color=\"#38BDF8\"]Map #" + _pkMid + " Best: [/color][color=\"#FFE357\"]" + _fmtPkTime(_curBest) + "[/color]"; if (this.AddChatMessage) this.AddChatMessage(_bestMsg); const _listKey = "co2_parkour_list_" + _pkMid; let _pkList = []; try { _pkList = JSON.parse(window.localStorage.getItem(_listKey) || "[]"); if (!Array.isArray(_pkList)) _pkList = []; } catch (_) { _pkList = []; } _pkList.push({ player: (_name24 || "Player"), time: _value2531, at: Date.now() }); _pkList.sort((a,b) => (a.time - b.time) || (b.at - a.at)); _pkList = _pkList.slice(0, 8); try { window.localStorage.setItem(_listKey, JSON.stringify(_pkList)); } catch (_) {} const _lines = _pkList.map((entry, idx) => "#" + (idx + 1) + " " + entry.player + " - " + _fmtPkTime(entry.time)); const _boardMsg = _pkMsg + "\n[color=\"#38BDF8\"]Map #" + _pkMid + " Records:[/color]\n" + _lines.join("\n"); try { const _b = this.GameController && (this.GameController.ParkourRecords || this.GameController.AllParkourRecords); const _t = _b && (_b.element || (_b.findByName && _b.findByName("Text")?.element)); if (_t) _t.text = _boardMsg; } catch (_) {} } } catch (_) {} this.ParkourTime = 0;
+    try { this.GameManager.RemoveCheckpoint(); if (this.GameManager.player && this.GameManager.player.script && this.GameManager.player.script.firstPersonMovement) { this.GameManager.player.script.firstPersonMovement.AfkTime = 1; } this.SpawnPlayer(); } catch {}
 };
 SmartFoxServer.prototype.PreParkour = function (_argument2145, _argument2146, _argument2147, _argument2148) {
   let _value2532 = this;
@@ -23198,13 +23303,12 @@ SmartFoxServer.prototype.onLogin = function (_argument2184) {
 SmartFoxServer.prototype.onUserEnterRoom = function (_argument2185) {
   if (true === this.sfs.lastJoinedRoom.isGame) {
     var _user = _argument2185.user;
-    if (!_user.name.includes("Guest")) {
+    if (_user && (!this.sfs || !this.sfs.mySelf || _user.id !== this.sfs.mySelf.id)) {
       let _value2656 = 0;
       _user.containsVariable("XP") && (_value2656 = _user.getVariable("XP").value);
-      let _value2657 = this.Account.getRankNameByXP(_value2656),
-        _value2658 = this.Account.getColorByXP(_value2656);
-      this.AddChatMessage("[color=\"#" + _value2658 + "\"](" + _value2657 + ")[/color] " + _user.name + " joined.");
-      console.log(_argument2185.user.name + " enter the room");
+      let _value2657 = this.Account ? this.Account.getRankNameByXP(_value2656) : "Guest",
+        _value2658 = this.Account ? this.Account.getColorByXP(_value2656) : "cccccc";
+      this.AddChatMessage("[color=\"#"+_value2658+"\"]("+ _value2657 +")[/color] " + _user.name + " joined.");
     }
   }
   setTimeout(function () {
@@ -23213,14 +23317,24 @@ SmartFoxServer.prototype.onUserEnterRoom = function (_argument2185) {
   this.SyncCrazyGamesRoomStatus();
 };
 SmartFoxServer.prototype.onUserExitRoom = function (_argument2186) {
-  if (true === this.sfs.lastJoinedRoom.isGame) {
-    var _user2 = _argument2186.user;
-    this.RemoveRemotePlayer(_user2);
-    this.sfs.mySelf !== _argument2186.user && console.log(_argument2186.user.name + " left the room");
+  var _user2 = _argument2186 && _argument2186.user;
+  if (_user2) {
+    try { this.RemoveRemotePlayer(_user2); } catch (_) {}
+    try {
+      const r = _argument2186.room || (this.sfs && this.sfs.lastJoinedRoom);
+      if (r && r.players && _user2.id !== undefined) {
+        r.players.delete(_user2.id);
+        for (const k of [...r.players.keys()]) {
+          if (String(k) === String(_user2.id)) r.players.delete(k);
+        }
+        try { r.count && r.count(); } catch (_) {}
+      }
+    } catch (_) {}
+    if (this.sfs && this.sfs.mySelf !== _user2) console.log(_user2.name + " left the room");
   }
   setTimeout(function () {
-    true === this.GameController.PauseUI.enabled && this.LoadPlayerList();
-  }.bind(this), 100);
+    try { this.LoadPlayerList && this.LoadPlayerList(); } catch (_) {}
+  }.bind(this), 50);
   this.Vehicles.forEach(_argument2187 => {
     if (_argument2187.entity && _argument2187.entity.script && this.sfs.lastJoinedRoom.containsVariable("vehicle_o" + _argument2187.name)) {
       if (this.sfs.lastJoinedRoom.getVariable("vehicle_o" + _argument2187.name).value === _argument2186.user.id) {
@@ -23664,7 +23778,15 @@ SmartFoxServer.prototype.GetVehicleName = function (_argument2227) {
 SmartFoxServer.prototype.LoadMapSettings = function () {
   this.MapSettings_Map && (this.GameModes.script.mapSettings.SkyBox = this.MapSettings_Map.SkyBox, this.GameModes.script.mapSettings.SetSkyBox(true), this.RoomCamera.setPosition(new pc.Vec3(parseFloat(this.MapSettings_Map.Camera.Position.x), parseFloat(this.MapSettings_Map.Camera.Position.y), parseFloat(this.MapSettings_Map.Camera.Position.z))), this.RoomCamera.setLocalEulerAngles(new pc.Vec3(this.MapSettings_Map.Camera.Pitch, this.MapSettings_Map.Camera.Yaw, 0)));
 };
+SmartFoxServer.prototype.__co2StopOwnConnPing = function () {
+  if (this.__co2OwnConnPingTimer) {
+    clearInterval(this.__co2OwnConnPingTimer);
+    this.__co2OwnConnPingTimer = null;
+  }
+  this.__co2OwnConnPingStarted = false;
+};
 SmartFoxServer.prototype.ForceDisconnect = function () {
+  try { this.__co2StopOwnConnPing && this.__co2StopOwnConnPing(); } catch (_) {}
   this.Menu.script.mainMenu.CloseStatus();
   this.RemoveListener();
   this.sfs = null;
@@ -23673,6 +23795,14 @@ SmartFoxServer.prototype.Disconnect = function (_argument2228, _argument2229) {
   this.Menu.script.mainMenu.CloseStatus();
   this.RemoveListener();
   try {
+    try { this.__co2StopOwnConnPing && this.__co2StopOwnConnPing(); } catch (_) {}
+    try { if (this.socket && this.socket.readyState <= 1) this.socket.close(1000, "leave"); } catch (_) {}
+    try {
+      if (window._communityConnection && typeof window._communityConnection.disconnect === "function") {
+        window._communityConnection.disconnect();
+      }
+    } catch (_) {}
+    this.socket = null;
     true === _argument2228 ? this.sfs && ("Guest" === this.Account.username && false === this.Account.isLogged ? (this.sfs.disconnect(), this.sfs = null) : this.sfs.send(new SFS2X.LogoutRequest())) : (this.sfs && this.sfs.disconnect(), this.sfs = null);
     try {
       this.triggerEvent("onUnload", null);
@@ -23710,9 +23840,24 @@ SmartFoxServer.prototype.Disconnect = function (_argument2228, _argument2229) {
 };
 SmartFoxServer.prototype.RemoveRemotePlayer = function (_argument2231) {
   if (!_argument2231) return;
-  if (_argument2231 == this.sfs.mySelf) return;
-  const _value2747 = remotePlayers.findIndex(_argument2232 => _argument2232.user.id === _argument2231.id);
-  -1 !== _value2747 && (this.DestroyPlayer(remotePlayers[_value2747].entity), remotePlayers.splice(_value2747, 1));
+  if (this.sfs && this.sfs.mySelf && (_argument2231 == this.sfs.mySelf || String(_argument2231.id) === String(this.sfs.mySelf.id))) return;
+  const targetId = _argument2231.id;
+  for (let i = remotePlayers.length - 1; i >= 0; i--) {
+    const entry = remotePlayers[i];
+    if (entry && entry.user && String(entry.user.id) === String(targetId)) {
+      this.DestroyPlayer(entry.entity);
+      remotePlayers.splice(i, 1);
+    }
+  }
+  const pv = this.app && this.app.root && this.app.root.findByPath("Root/PlayersAndVehicles");
+  if (pv && targetId !== undefined && targetId !== null) {
+    const targetName = String(targetId);
+    pv.children.slice().forEach(child => {
+      if (child && child.name === targetName && child.tags && !child.tags.has("Vehicle")) {
+        child.destroy();
+      }
+    });
+  }
 };
 SmartFoxServer.prototype.RemoveAllRemotePlayers = function () {
   remotePlayers.forEach(_argument2233 => {
@@ -23728,17 +23873,33 @@ SmartFoxServer.prototype.RemoveAllRemoteZombies = function () {
   RemoteZombies = {};
 };
 SmartFoxServer.prototype.DestroyPlayer = function (_argument2234) {
-  if (_argument2234 && _argument2234.script && _argument2234.script.remotePlayer && _argument2234.script.hitboxManager) {
-    this.GameManager.FreeLookCamera.script.freeLookCamera.target && this.GameManager.FreeLookCamera.script.freeLookCamera.target === _argument2234 && (this.GameManager.FreeLookCamera.script.freeLookCamera.target = null);
-    _argument2234.script.remotePlayer.Weapons.forEach(function (_argument2235) {
-      _argument2235 && _argument2235.destroy();
-    });
-    const _hitboxManager = _argument2234.script.hitboxManager;
-    [_hitboxManager.Head, _hitboxManager.Spine, _hitboxManager.LeftArm, _hitboxManager.RightArm, _hitboxManager.LeftUpLeg, _hitboxManager.RightUpLeg, _hitboxManager.LeftLeg, _hitboxManager.RightLeg].forEach(function (_argument2236) {
-      _argument2236 && _argument2236.destroy();
-    });
-    _argument2234.script.modsLoader.DestroyAllCosmeticEntities();
-    _argument2234.destroy();
+  if (!_argument2234) return;
+  try {
+    const camTarget = this.GameManager && this.GameManager.FreeLookCamera &&
+      this.GameManager.FreeLookCamera.script &&
+      this.GameManager.FreeLookCamera.script.freeLookCamera &&
+      this.GameManager.FreeLookCamera.script.freeLookCamera.target;
+    if (camTarget === _argument2234) {
+      this.GameManager.FreeLookCamera.script.freeLookCamera.target = null;
+    }
+    const script = _argument2234.script;
+    if (script && script.remotePlayer && Array.isArray(script.remotePlayer.Weapons)) {
+      script.remotePlayer.Weapons.forEach(w => w && w.destroy && w.destroy());
+    }
+    const hb = script && script.hitboxManager;
+    if (hb) {
+      [hb.Head, hb.Spine, hb.LeftArm, hb.RightArm, hb.LeftUpLeg, hb.RightUpLeg, hb.LeftLeg, hb.RightLeg]
+        .forEach(part => part && part.destroy && part.destroy());
+    }
+    if (script && script.modsLoader && typeof script.modsLoader.DestroyAllCosmeticEntities === "function") {
+      script.modsLoader.DestroyAllCosmeticEntities();
+    }
+  } catch (err) {
+    console.warn("DestroyPlayer cleanup warning:", err);
+  } finally {
+    if (_argument2234 && typeof _argument2234.destroy === "function") {
+      _argument2234.destroy();
+    }
   }
 };
 SmartFoxServer.prototype.RemoveListener = function () {
@@ -24110,6 +24271,10 @@ SmartFoxServer.prototype.BackToMenu = function () {
     this.Menu.script.mainMenu.SetGalleryMode("Servers");
     true === this.ForceGetCacheOnLeaveRoom || this.Menu.script.region.lastRegion && this.Menu.script.region.ConnectToRegion(this.Menu.script.region.lastRegion);
     this.ForceGetCacheOnLeaveRoom = false;
+    try {
+      this.Menu.script.region.GetServers && this.Menu.script.region.GetServers();
+      this.Menu.script.region.LoadAllPlayers && this.Menu.script.region.LoadAllPlayers();
+    } catch (_) {}
   }.bind(this), 100);
   this.UpdateAccountStats();
   this.Account.UpdateProfileInfo();
@@ -24157,7 +24322,21 @@ SmartFoxServer.prototype.CanCreateRoomInCompetitive = function () {
   }), !((_value2827 - _value2828) / _value2827 * 100 > 40);
 };
 SmartFoxServer.prototype.CreateRoom = function () {
-  if (!(this.MapSettings && this.MapObjects && this.GameMode && this.Id && this.Author)) return;
+  if (!(this.MapSettings && this.MapObjects && this.GameMode && this.Id && this.Author)) {
+    console.warn("[CO2][CreateRoom] Missing preconditions:", {
+      hasMapSettings: Boolean(this.MapSettings),
+      hasMapObjects: Boolean(this.MapObjects),
+      gameMode: this.GameMode,
+      id: this.Id,
+      author: this.Author
+    });
+    try {
+      this.Menu && this.Menu.script && this.Menu.script.mainMenu && this.Menu.script.mainMenu.CloseStatus && this.Menu.script.mainMenu.CloseStatus();
+      this.Menu && this.Menu.script && this.Menu.script.popup && this.Menu.script.popup.OpenPopup("ERROR", "MISSING MAP DATA FOR ROOM CREATION.");
+    } catch (_) {}
+    this.Disconnect(false);
+    return;
+  }
   if ("COMPETITIVE" === this.GameMode && false === this.CanCreateRoomInCompetitive()) return this.Disconnect(false), void this.Menu.script.popup.OpenPopup("ERROR", "THERE ARE TOO MANY ROOMS IN COMPETITIVE. TRY LATER.");
   let _CreateRoomPassword = this.Menu.script.mainMenu.CreateRoomPassword,
     _value2833 = random(0, 99999999);
@@ -24175,6 +24354,17 @@ SmartFoxServer.prototype.CreateRoom = function () {
   this.Menu.script.mainMenu.CurrentRegion = this.Menu.script.mainMenu.regionFromSelectedServer;
   this.Menu.script.mainMenu.CurrentCode = _value2833.toString();
   this.Menu.script.mainMenu.CurrentId = this.Id;
+  clearTimeout(this.__co2CreateRoomTimer);
+  this.__co2CreateRoomTimer = setTimeout(function () {
+    if (this.ConnectMode === "CreateRoom" && (!this.sfs || !this.sfs.lastJoinedRoom)) {
+      console.warn("[CO2][CreateRoom] No room join ack after ExtensionRequest createRoom", { mapId: this.Id, ip: this.LastIp });
+      try {
+        this.Menu && this.Menu.script && this.Menu.script.mainMenu && this.Menu.script.mainMenu.CloseStatus && this.Menu.script.mainMenu.CloseStatus();
+        this.Menu && this.Menu.script && this.Menu.script.popup && this.Menu.script.popup.OpenPopup("HOST MODE", "SFS2X CONNECTED, BUT CREATE-ROOM ACK TIMED OUT ON COMMUNITY SERVER.");
+      } catch (_) {}
+      this.Disconnect(false);
+    }
+  }.bind(this), 6000);
   this.sfs.send(new SFS2X.ExtensionRequest("createRoom", _value2836, this.sfs.lastJoinedRoom));
   // For CS Maps rooms (Id=114506), the room name needs to include the map marker.
   // This is handled by the extension's publish() which renames the room.
@@ -24404,13 +24594,14 @@ GameController.prototype.CloseStatus = function () {
   this.StatusWindow.enabled = false;
   this.StatusClose.enabled = false;
 };
-GameController.prototype.GetUserInfo = function (_argument2276, _argument2277) {
+GameController.prototype.GetUserInfo = function (_argument2276, _argument2277, _co2TargetName) {
   this.OpenStatus("loading user data..");
   let _value2844 = this;
   var _value2845 = MD5(_argument2276 + secret_key);
   pc.http.post("/content/_PHP/GetUserInfo.php", {
     id: _argument2276,
-    hash: _value2845
+    hash: _value2845,
+    name: _co2TargetName || ""
   }, function (_argument2278, _argument2279) {
     if (_argument2279) {
       var _value2846 = _argument2279.split("|"[0]);
@@ -24424,7 +24615,10 @@ GameController.prototype.GetUserInfo = function (_argument2276, _argument2277) {
         _value2854 = _value2846[7],
         _value2855 = _value2846[8],
         _value2856 = _value2846[9];
-      _value2844.LastPlayerSelected = _value2849;
+      _value2844.LastPlayerSelected = (_value2844.__co2ClickName || _value2849);
+        if (_value2844.__co2ClickName && _value2849 && _value2844.__co2ClickName.toLowerCase() !== String(_value2849).toLowerCase()) {
+          _value2849 = _value2844.__co2ClickName;
+        }
       _argument2277 && (_value2848 = _argument2277);
       _value2844.OpenUserInfo(_value2847, _value2848, _value2849, _value2850, _value2851, _value2852, _value2853, _value2854, _value2855, _value2856, false);
     } else _value2844.CloseStatus();
@@ -48352,13 +48546,35 @@ window.COMMUNITY_ORIGIN = "";
     }
     getRoomById(id) { return this.rooms.find(room => room.id === id); }
     connect() {
+      window._communityConnection = this;
       const url = new URL('/play', window.COMMUNITY_ORIGIN || location.origin);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-      const socket = this.socket = window.communityP2PConnect && window.PeerSocket ? new window.PeerSocket() : new WebSocket(url);
+      const useP2P = Boolean(window.communityP2PConnect && window.PeerSocket);
+      const socket = this.socket = useP2P ? new window.PeerSocket() : new WebSocket(url);
+      if (!useP2P && !window.__co2MpTicketRequested) {
+        window.__co2MpTicketRequested = true;
+        (async () => {
+          try {
+            const raw = localStorage.getItem("co2_auth_session_v1");
+            const parsed = raw ? JSON.parse(raw) : null;
+            const token = parsed && (parsed.token || parsed.sessionToken || "");
+            if (!token) return;
+            const base = window.COMMUNITY_ORIGIN || location.origin;
+            const resp = await fetch(new URL("/api/auth/mp-ticket", base), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ token })
+            });
+            const data = await resp.json().catch(() => null);
+            if (data && data.ok && data.ticket) window.__co2MpTicket = data.ticket;
+          } catch (_) {}
+        })();
+      }
       socket.onopen = () => {
         if (this.closed) return;
         this.isConnected = true;
         this.emit(E.CONNECTION, {success: true});
+        if (Array.isArray(this._queuedJoinPackets) && this._queuedJoinPackets.length) { const q = this._queuedJoinPackets.splice(0); for (const pkt of q) this.send(pkt); }
       };
       socket.onmessage = event => {
         if (!this.closed) this.receive(JSON.parse(event.data));
@@ -48376,7 +48592,8 @@ window.COMMUNITY_ORIGIN = "";
       clearInterval(this.monitor);
       this.isConnected = false;
       this.lastJoinedRoom = null;
-      this.socket?.close();
+      try { this.socket?.close(1000, 'leave'); } catch (_) { this.socket?.close(); }
+      this.socket = null;
     }
     enableLagMonitor(enable, seconds) {
       clearInterval(this.monitor);
@@ -48395,7 +48612,7 @@ window.COMMUNITY_ORIGIN = "";
         const [x,z] = packet.data.impactDirection;
         if (target) target.localHit = {x, z, offset:packet.data.impactOffset, at:performance.now()};
       }
-      if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(packet));
+      if (this.socket?.readyState === WebSocket.OPEN) { this.socket.send(JSON.stringify(packet)); } else if (packet.t === 'join' || packet.t === 'quick') { this._queuedJoinPackets = this._queuedJoinPackets || []; this._queuedJoinPackets.push(packet); }
     }
     receive(packet) {
       const room = this.lastJoinedRoom;
@@ -48416,7 +48633,7 @@ window.COMMUNITY_ORIGIN = "";
           if (game) {
             const menu = game.Menu.script.mainMenu;
             const [name, , , preview, code, id] = session.name.split('|');
-            Object.assign(menu, {CurrentMapName:name, CurrentPreview:preview, CurrentCode:code, CurrentId:id, CurrentRegion:'EU'});
+            Object.assign(menu, {CurrentMapName:name, CurrentPreview:preview, CurrentCode:code, CurrentId:id, CurrentRegion:'EU'}); try { if (menu.communityP2PJoinTimer) { clearTimeout(menu.communityP2PJoinTimer); menu.communityP2PJoinTimer = null; } menu.CloseStatus && menu.CloseStatus(); } catch (_){}
           }
           this.emit(E.ROOM_JOIN, {room:session});
           if (this.closed) return;
@@ -48429,8 +48646,31 @@ window.COMMUNITY_ORIGIN = "";
           }
           return;
         }
-        case 'pong':
-          return this.emit(E.PING_PONG, {lagValue:(performance.now() - packet.time) / 2});
+        case 'pong': {
+      const rawLag = Number.isFinite(packet.time) ? Math.max(0, (performance.now() - packet.time) / 2) : 0;
+      const pingVal = Math.min(999, Math.max(1, Math.ceil(rawLag)));
+      const me = session?.mySelf || this.mySelf;
+      if (me) {
+        if (typeof me.setVariable === 'function') {
+          me.setVariable('Ping', pingVal);
+        } else if (me.vars && typeof me.vars.set === 'function') {
+          me.vars.set('Ping', { type: 'int', value: pingVal });
+        } else if (me.vars && typeof me.vars === 'object') {
+          me.vars.Ping = { type: 'int', value: pingVal };
+        }
+      }
+      const game = this.listeners.get(E.ROOM_JOIN)?.context;
+      if (Array.isArray(game?.PlayerListUI_temp) && me) {
+        for (const row of game.PlayerListUI_temp) {
+          const pingCell = row?.children?.[8];
+          const nameText = row?.children?.[5]?.element?.text;
+          if (pingCell?.element && (!me.name || !nameText || nameText === me.name)) {
+            pingCell.element.text = String(pingVal);
+          }
+        }
+      }
+      return this.emit(E.PING_PONG, {lagValue:rawLag});
+    }
       }
       if (!room) return;
       if (packet.t === 'room-state') {
@@ -48465,11 +48705,27 @@ window.COMMUNITY_ORIGIN = "";
           room.count();
           return this.emit(E.USER_ENTER_ROOM, {user:entering, room});
         }
-        case 'exit':
-          if (!user) return;
-          room.players.delete(user.id);
-          room.count();
-          return this.emit(E.USER_EXIT_ROOM, {user, room});
+        case 'exit': {
+          const targetId = user?.id ?? packet.id;
+          let resolvedUser = user;
+          if (!resolvedUser && room?.players) {
+            for (const [k, v] of room.players.entries()) {
+              if (String(k) === String(packet.id) || String(v?.id) === String(packet.id)) {
+                resolvedUser = v;
+                break;
+              }
+            }
+          }
+          if (room?.players) {
+            room.players.delete(targetId);
+            if (resolvedUser?.id !== undefined) room.players.delete(resolvedUser.id);
+            for (const k of [...room.players.keys()]) {
+              if (String(k) === String(packet.id)) room.players.delete(k);
+            }
+          }
+          try { room.count && room.count(); } catch (_) {}
+          return this.emit(E.USER_EXIT_ROOM, {user: resolvedUser || {id: targetId, name: 'Player'}, room});
+        }
         case 'vars':
           if (!user) return;
           if (packet.data.Health !== undefined) {
@@ -48574,34 +48830,71 @@ window.COMMUNITY_ORIGIN = "";
   const backToMenu = SmartFoxServer.prototype.BackToMenu;
   SmartFoxServer.prototype.BackToMenu = function (...args) {
     const result = backToMenu.apply(this, args);
-    if (new URLSearchParams(location.search).get('role') === 'guest' &&
-        typeof window.returnToP2PHostMenu === 'function') {
-      window.returnToP2PHostMenu();
-    }
+    /* returnToP2PHostMenu disabled in BackToMenu to avoid forced host reload */
     return result;
   };
   const initializeMainMenu = MainMenu.prototype.initialize;
   MainMenu.prototype.initialize = function (...args) {
     const result = initializeMainMenu.apply(this, args);
-    const roomId = window.communityP2PRoomId;
+    window._communityActiveMainMenu = this;
+    const runJoin = (roomIdVal) => {
+      const numId = Number(roomIdVal);
+      if (!numId) return;
+      if (this.communityP2PJoinTimer) { clearTimeout(this.communityP2PJoinTimer); this.communityP2PJoinTimer = null; }
+      let tries = 0;
+      const tick = () => {
+        if (this.InGameResourcesDownloaded !== true || !this.SmartFoxServer) {
+          tries++;
+          if (tries >= 800) return;
+          this.communityP2PJoinTimer = setTimeout(tick, 50);
+          return;
+        }
+        this.communityP2PJoinTimer = null;
+        try { this.CloseStatus && this.CloseStatus(); } catch (_){} try { clearTimeout(this._pkJoinStatusTimer); this._pkJoinStatusTimer = setTimeout(() => { try { this.CloseStatus && this.CloseStatus(); } catch (_) {} }, 6000); } catch (_){}
+        if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { const t = window.__co2MpTicket || ''; if (!t) return; window._communityConnection.send({t:'hello', authTicket:t}); } window._communityConnection.send({t:'join', id:numId}); } else if (typeof window.PeerSocket === 'function') { const ps = new window.PeerSocket(); ps._fb?.(); const t = window.__co2MpTicket || ''; if (!t) return; ps.send(JSON.stringify({t:'hello', authTicket:t})); ps.send(JSON.stringify({t:'join', id:numId})); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
+      };
+      this.communityP2PJoinTimer = setTimeout(tick, 0);
+    };
+    this._p2pJoinRoom = runJoin;
+    const roomId = window.communityP2PRoomId || (typeof getURLParam === "function" && (getURLParam("room") || getURLParam("id"))) || "";
     if (!roomId) return result;
     window.communityP2PRoomId = '';
     let attempts = 0;
     const joinRoom = () => {
       if (this.InGameResourcesDownloaded !== true || !this.SmartFoxServer) {
         attempts++;
-        if (attempts >= 160) {
+        if (attempts >= 800) {
           this.communityP2PJoinTimer = null;
           console.error('P2P guest startup timed out before game assets loaded');
           this.Popup.OpenPopup('ROOM UNAVAILABLE', 'Unable to start the match. Please try again.');
           return;
         }
-        this.communityP2PJoinTimer = setTimeout(joinRoom, 250);
+        this.communityP2PJoinTimer = setTimeout(joinRoom, 50);
         return;
       }
       this.communityP2PJoinTimer = null;
       const id = Number(roomId);
-      this.SmartFoxServer.TryJoinRoom({_id:id, id, ip:'community', isPasswordProtected:false});
+      window._communityActiveMainMenu = this;
+      const runJoin = (roomIdVal) => {
+        const numId = Number(roomIdVal);
+        if (!numId) return;
+        if (this.communityP2PJoinTimer) { clearTimeout(this.communityP2PJoinTimer); this.communityP2PJoinTimer = null; }
+        let tries = 0;
+        const tick = () => {
+          if (this.InGameResourcesDownloaded !== true || !this.SmartFoxServer) {
+            tries++;
+            if (tries >= 800) return;
+            this.communityP2PJoinTimer = setTimeout(tick, 50);
+            return;
+          }
+          this.communityP2PJoinTimer = null;
+          try { this.CloseStatus && this.CloseStatus(); } catch (_){} try { clearTimeout(this._pkJoinStatusTimer); this._pkJoinStatusTimer = setTimeout(() => { try { this.CloseStatus && this.CloseStatus(); } catch (_) {} }, 6000); } catch (_){}
+          if (window._communityConnection && typeof window._communityConnection.send === 'function') { if (window._communityConnection.closed) { window._communityConnection.closed = false; window._communityConnection.connect?.(); } if (!window._communityConnection.mySelf) { const t = window.__co2MpTicket || ''; if (!t) return; window._communityConnection.send({t:'hello', authTicket:t}); } window._communityConnection.send({t:'join', id:numId}); } else if (typeof window.PeerSocket === 'function') { const ps = new window.PeerSocket(); ps._fb?.(); const t = window.__co2MpTicket || ''; if (!t) return; ps.send(JSON.stringify({t:'hello', authTicket:t})); ps.send(JSON.stringify({t:'join', id:numId})); } else { this.SmartFoxServer.TryJoinRoom({_id:numId, id:numId, ip:'community', isPasswordProtected:false}); }
+        };
+        this.communityP2PJoinTimer = setTimeout(tick, 0);
+      };
+      this._p2pJoinRoom = runJoin;
+      runJoin(id);
     };
     this.communityP2PJoinTimer = setTimeout(joinRoom, 0);
     return result;
@@ -48786,7 +49079,7 @@ window.COMMUNITY_ORIGIN = "";
         if (event.value && event.value.closed) publicRooms.delete(key);
         else {
           const room = parsePublicRoom(event);
-          if (room) publicRooms.set(key, {createdAt:event.createdAt, expiresAt:event.expiresAt, room});
+          if (room) { const ttlExpiresAt = Math.min(event.expiresAt || (Date.now() + 45000), Date.now() + 45000); publicRooms.set(key, {createdAt:event.createdAt, expiresAt:ttlExpiresAt, room}); }
           else return;
         }
         renderPublicRooms(region);
@@ -48882,12 +49175,29 @@ window.COMMUNITY_ORIGIN = "";
       this.Popup.OpenPopup('ROOM UNAVAILABLE', 'Reload the game to restore public room connections.');
       return;
     }
-    this.OpenStatus('JOINING ROOM...');
-    this.RoomInfoWindow.enabled = false;
-    window.joinPublicP2PRoom(room._publicP2PRoom).catch(error => {
-      this.CloseStatus();
-      this.Popup.OpenPopup('ROOM UNAVAILABLE', error.message || 'UNABLE TO JOIN THIS ROOM.');
-    });
+      if (this._joiningP2PRoom) return;
+      this._joiningP2PRoom = true;
+      try { window.resetP2PJoinState && window.resetP2PJoinState(); } catch (_e) {}
+      this.OpenStatus('JOINING ROOM...');
+      this.RoomInfoWindow.enabled = false;
+      let settled = false;
+      const guardTimer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        this._joiningP2PRoom = false;
+        this.CloseStatus();
+        this.Popup.OpenPopup('ROOM UNAVAILABLE', 'CONNECTION TIMED OUT. PLEASE TRY AGAIN.');
+      }, 15000);
+      Promise.resolve()
+        .then(() => window.joinPublicP2PRoom(room._publicP2PRoom))
+        .catch(error => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(guardTimer);
+          this._joiningP2PRoom = false;
+          this.CloseStatus();
+          if (!(location.search.includes('role=host') && location.hash.includes('group='))) { this.Popup.OpenPopup('ROOM UNAVAILABLE', (error && error.message) || 'UNABLE TO JOIN THIS ROOM.'); }
+        });
   };
   const loadGuest = Account.prototype.LoadGuestInfo;
   Account.prototype.LoadGuestInfo = function () {
@@ -49372,7 +49682,7 @@ window.COMMUNITY_ORIGIN = "";
     return button;
   }
   function show(menu, title) {
-    if (true) return; // community-dialog disabled
+    if (menu.DisableButtons || document.getElementById('community-dialog')) return;
     menu.entity.sound.play('Button');
     const dialog = text('dialog');
     dialog.id = 'community-dialog';
@@ -49615,53 +49925,9 @@ window.COMMUNITY_ORIGIN = "";
     ui.body.append(list,action('Got it',() => ui.dialog.close()));
   }
 
-  function welcome(menu) {
-    const remaining = readWelcomeNextAt() - Date.now();
-    if (remaining > 0) {
-      scheduleWelcome(menu,remaining);
-      return;
-    }
-    const ui = show(menu,'Welcome to Combat Online 2 revive');
-    if (!ui) {
-      scheduleWelcome(menu,1000);
-      return;
-    }
-    saveWelcomeNextAt(Date.now() + welcomeInterval);
-    ui.dialog.addEventListener('close',() => {
-      saveWelcomeNextAt(Date.now() + welcomeInterval);
-      scheduleWelcome(menu,welcomeInterval);
-    },{once:true});
-    const message = text('p',
-      "Thanks for playing! This is a revival of the original Combat Online 2. If you find any bugs, we'd really appreciate it if you reported them in our Discord server. You will also find the latest news, updates and suggest changes or ideas there. Enjoy the game!",
-      'co-hint');
-    const link = text('a','Report bugs on Discord','co-discord-link');
-    link.href = 'https://discord.gg/4dBwAYFmQ';
-    link.target = '_blank';
-    
-    link.rel = 'noopener noreferrer';
-    const linkLine = text('p');
-    linkLine.append(link);
-    ui.body.append(message,linkLine,action('Close',() => ui.dialog.close()));
-  }
+  function welcome() {}
 
-  function scheduleWelcome(menu,delay) {
-    clearTimeout(welcomeTimer);
-    welcomeTimer = setTimeout(() => {
-      const remaining = readWelcomeNextAt() - Date.now();
-      if (remaining > 0) {
-        scheduleWelcome(menu,remaining);
-        return;
-      }
-      const root = menu.MainMenuRoot;
-      const inMenu = Boolean(root &&
-        (typeof root.enabledInHierarchy === 'boolean' ? root.enabledInHierarchy : root.enabled));
-      if (true) {
-        scheduleWelcome(menu,1000);
-        return;
-      }
-      welcome(menu);
-    },delay);
-  }
+  function scheduleWelcome() {}
 
   function readWelcomeNextAt() {
     let nextAt = 0;
@@ -49946,6 +50212,33 @@ window.COMMUNITY_ORIGIN = "";
     init.call(this);
     this.continent = 'EU';
     const menu = this.MainMenu;
+const bindP2P = (m) => {
+  if (!m) return;
+  window._communityActiveMainMenu = m;
+  m._p2pJoinRoom = (roomIdVal) => {
+    const numId = Number(roomIdVal);
+    if (!numId) return;
+    if (m.communityP2PJoinTimer) { clearTimeout(m.communityP2PJoinTimer); m.communityP2PJoinTimer = null; }
+    let tries = 0;
+    const tick = () => {
+      if (m.InGameResourcesDownloaded !== true || !m.SmartFoxServer) {
+        tries++;
+        if (tries >= 800) return;
+        m.communityP2PJoinTimer = setTimeout(tick, 50);
+        return;
+      }
+      m.communityP2PJoinTimer = null;
+      try { m.CloseStatus && m.CloseStatus(); } catch (_) {}
+      if (m.SmartFoxServer && typeof m.SmartFoxServer.TryJoinRoom === "function") {
+        if (window._communityConnection && typeof window._communityConnection.send === "function") { if (!window._communityConnection.mySelf) { window._communityConnection.send({ t: "hello", name: (m.Account && m.Account.username) || "Guest" }); } window._communityConnection.send({ t: "join", id: numId }); } else if (m.SmartFoxServer && typeof m.SmartFoxServer.TryJoinRoom === "function") { m.SmartFoxServer.TryJoinRoom({ _id: numId, id: numId, ip: "community", isPasswordProtected: false }); }
+      }
+    };
+    m.communityP2PJoinTimer = setTimeout(tick, 0);
+  };
+};
+bindP2P(menu); try { const _autoR = (typeof getURLParam === "function" && (getURLParam("room") || getURLParam("id"))) || ""; if (_autoR && typeof menu._p2pJoinRoom === "function") { menu._p2pJoinRoom(_autoR); } } catch (_) {}
+const walkRoot = (n) => { if (!n) return; if (n.script?.mainMenu) bindP2P(n.script.mainMenu); (n.children || []).forEach(walkRoot); };
+walkRoot(window.pc?.app?.root);
     // La ventana de cuenta es la original: login, registro y perfil del juego.
     setTimeout(() => {
       installCredit(menu);
@@ -49955,4 +50248,686 @@ window.COMMUNITY_ORIGIN = "";
       scheduleWelcome(menu,Math.max(0,readWelcomeNextAt() - Date.now()));
     },0);
   };
+
+  document.addEventListener('click', function (ev) {
+    const t = ev && ev.target;
+    if (!t || !t.closest) return;
+    const btn = t.closest('[data-logout], .logout-btn, #logoutBtn');
+    const isPowerIcon = t.tagName === 'svg' && t.closest('.account-modal, .statistics-modal, [class*="account"], [class*="stats"]');
+    if (btn || (isPowerIcon && ev.offsetX > 0)) {
+      window.co2ClearSession();
+    }
+  }, true);
+
+})();
+
+
+(function () {
+  if (window.__co2AutoLoginInstalled) return;
+  window.__co2AutoLoginInstalled = true;
+  const STORAGE_KEY = 'co2_auth_session_v1';
+  const COOKIE_NAME = 'co2_auth_session';
+
+  const LOGOUT_FLAG = 'co2_logout_manual_v1';
+  function readSession() {
+    try {
+      if (sessionStorage.getItem(LOGOUT_FLAG) === '1') return null;
+    } catch (_) {}
+    let cookieSess = null;
+    try {
+      const m = document.cookie.match(new RegExp('(?:^|; )' + COOKIE_NAME + '=([^;]*)'));
+      if (m && m[1]) {
+        const parsed = JSON.parse(decodeURIComponent(m[1]));
+        if (parsed && parsed.username) cookieSess = parsed;
+      }
+    } catch (_) {}
+    if (!cookieSess) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.username) {
+            return { username: parsed.username, token: parsed.token || '', ts: parsed.ts || 0 };
+          }
+        }
+      } catch (_) {}
+      return null;
+    }
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.username && parsed.username === cookieSess.username) {
+          return {
+            username: parsed.username,
+            token: parsed.token || cookieSess.token || '',
+            ts: parsed.ts || cookieSess.ts || 0
+          };
+        }
+      }
+    } catch (_) {}
+    return cookieSess;
+  }
+
+  function writeSession(sess) {
+    if (!sess || !sess.username) return;
+    const payload = JSON.stringify({
+      username: String(sess.username).trim(),
+      token: String(sess.token || '').trim(),
+      ts: Date.now()
+    });
+    try { localStorage.setItem(STORAGE_KEY, payload); } catch (_) {}
+    try {
+      const secure = location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = COOKIE_NAME + '=' + encodeURIComponent(payload) + '; Max-Age=2592000; Path=/; SameSite=Lax' + secure;
+    } catch (_) {}
+  }
+
+  window.co2SaveSession = function (sess) {
+    try { sessionStorage.removeItem(LOGOUT_FLAG); } catch (_) {}
+    try { if (sess && sess.username) { window.communityAccountName = sess.username; localStorage.setItem('communityName', sess.username); } } catch (_) {}
+    return writeSession(sess);
+  };
+  window.co2ClearSession = function () {
+    try { sessionStorage.setItem(LOGOUT_FLAG, '1'); } catch (_) {}
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    try {
+      const secure = location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = COOKIE_NAME + '=; Max-Age=0; Path=/; SameSite=Lax' + secure;
+    } catch (_) {}
+    window.__co2AutoLoginAttempted = false;
+    window.alredyLogin = false;
+  };
+
+  function installHooks() {
+    if (typeof Account === 'undefined' || !Account.prototype) return false;
+    if (!Account.prototype.__co2SessionHooked) {
+      Account.prototype.__co2SessionHooked = true;
+
+      const origLoginProcess = Account.prototype.LoginProcess;
+      if (typeof origLoginProcess === 'function') {
+        Account.prototype.LoginProcess = function (resp) {
+          try {
+            const txt = String(resp || '');
+            if (txt.startsWith('Login Done|')) {
+              const parts = txt.split('|');
+              const user = parts[3] || '';
+              const token = parts[parts.length - 1] || '';
+              if (user) writeSession({ username: user, token });
+            }
+          } catch (_) {}
+          return origLoginProcess.apply(this, arguments);
+        };
+      }
+
+      const origLoadGuest = Account.prototype.LoadGuestInfo;
+      if (typeof origLoadGuest === 'function') {
+        Account.prototype.LoadGuestInfo = function () {
+          const saved = readSession();
+          if (saved && saved.username && !window.__co2GuestOverride && !window.__co2ForceGuestMode && typeof this.LoginProcess === 'function') {
+            return;
+          }
+          return origLoadGuest.apply(this, arguments);
+        };
+      }
+
+      const origInit = Account.prototype.initialize;
+      if (typeof origInit === 'function') {
+        Account.prototype.initialize = function () {
+          const res = origInit.apply(this, arguments);
+          const saved = readSession();
+          if (saved && saved.username && !window.alredyLogin && !window.__co2AutoLoginAttempted) {
+            window.__co2AutoLoginAttempted = true;
+            const self = this;
+            const runAutoLogin = (attempt) => {
+              try {
+                if (self.Login_UsernameInput) {
+                  const inp = self.Login_UsernameInput.script && self.Login_UsernameInput.script.input;
+                  if (inp && inp.element) inp.element.value = saved.username;
+                  else if (inp) inp.value = saved.username;
+                }
+                const body = new URLSearchParams({
+                  name: saved.username,
+                  token: saved.token || '',
+                  auto: '1'
+                }).toString();
+                fetch('/content/_PHP/Login.php', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                  body
+                })
+                  .then(r => r.text())
+                  .then(txt => {
+                    if (txt && txt.startsWith('Login Done|') && typeof self.LoginProcess === 'function') {
+                      self.LoginProcess(txt);
+                    } else if (attempt < 3) {
+                      setTimeout(() => runAutoLogin(attempt + 1), 1200 * attempt);
+                    }
+                  })
+                  .catch(() => {
+                    if (attempt < 3) setTimeout(() => runAutoLogin(attempt + 1), 1200 * attempt);
+                  });
+              } catch (_) {}
+            };
+            setTimeout(() => runAutoLogin(1), 800);
+          }
+          return res;
+        };
+      }
+    }
+    return true;
+  }
+
+  let tries = 0;
+  const timer = setInterval(() => {
+    tries++;
+    if (installHooks() || tries > 120) clearInterval(timer);
+  }, 100);
+})();
+
+
+
+
+
+
+
+
+(function () {
+  if (window.__co2ScoreboardFlagsHooked) return;
+  window.__co2ScoreboardFlagsHooked = true;
+
+  const countryMap = (window.__co2PlayerCountryMap = window.__co2PlayerCountryMap || new Map());
+  const overlayId = 'co2-scoreboard-flags-overlay';
+  const failedCodes = new Set();
+  const GEO_KEY = 'co2_geo_cc_v1';
+  const GEO_TTL_MS = 24 * 60 * 60 * 1000;
+
+  function normCc(v) {
+    const s = String(v || '').trim().toLowerCase();
+    return /^[a-z]{2}$/.test(s) && s !== 'xx' && s !== 't1' ? s : '';
+  }
+
+  function rememberCountry(name, cc) {
+    const n = String(name || '').trim().toLowerCase();
+    const c = normCc(cc);
+    if (n && c) countryMap.set(n, c);
+  }
+
+  function readSessionProfile() {
+    try {
+      const raw = localStorage.getItem('co2_auth_session_v1');
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeSessionCountry(cc) {
+    const c = normCc(cc);
+    if (!c) return;
+    window.communityAccountCountry = c.toUpperCase();
+    try {
+      sessionStorage.setItem(GEO_KEY, JSON.stringify({ cc: c, ts: Date.now() }));
+      const cur = readSessionProfile();
+      if (cur && typeof cur === 'object') {
+        cur.country = c.toUpperCase();
+        localStorage.setItem('co2_auth_session_v1', JSON.stringify(cur));
+      }
+    } catch (_) {}
+  }
+
+  // Rilevamento IP leggero: una sola volta per sessione/TTL
+  async function detectOnceIpCountry() {
+    try {
+      const cachedRaw = sessionStorage.getItem(GEO_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && normCc(cached.cc) && (Date.now() - Number(cached.ts || 0)) < GEO_TTL_MS) {
+          window.communityAccountCountry = cached.cc.toUpperCase();
+          return cached.cc;
+        }
+      }
+    } catch (_) {}
+
+    const prof = readSessionProfile();
+    const existing = normCc(window.communityAccountCountry || (prof && prof.country));
+    if (existing) {
+      writeSessionCountry(existing);
+      return existing;
+    }
+
+    if (window.__co2GeoIpPromise) return window.__co2GeoIpPromise;
+    window.__co2GeoIpPromise = (async () => {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 1800);
+        const resp = await fetch('https://ipapi.co/country/', { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(timer);
+        if (resp && resp.ok) {
+          const cc = normCc(await resp.text());
+          if (cc) {
+            writeSessionCountry(cc);
+            return cc;
+          }
+        }
+      } catch (_) {}
+      return '';
+    })();
+    return window.__co2GeoIpPromise;
+  }
+
+  function harvestFromObject(obj) {
+    if (!obj || typeof obj !== 'object') return;
+    if (Array.isArray(obj)) {
+      for (const item of obj) harvestFromObject(item);
+      return;
+    }
+    const name = obj.username || obj.userName || obj.name || obj.nick || obj.playerName;
+    const cc = obj.country || obj.countryCode || obj.country_code || obj.cc || obj.flag;
+    if (name && normCc(cc)) rememberCountry(name, cc);
+    for (const k of ['data', 'list', 'players', 'ranking', 'rankings', 'entries', 'users', 'rows']) {
+      if (obj[k]) harvestFromObject(obj[k]);
+    }
+  }
+
+  // Intercetta solo le risposte di ranking per la mappa bandiere, senza toccare l'account locale
+  if (typeof window.fetch === 'function' && !window.fetch.__co2RankFlagWrapped) {
+    const origFetch = window.fetch.bind(window);
+    const wrappedFetch = async (...args) => {
+      const res = await origFetch(...args);
+      try {
+        const url = String((args[0] && args[0].url) || args[0] || '');
+        if (/rank|leader|top|score/i.test(url)) {
+          const clone = res.clone();
+          const txt = await clone.text();
+          try { harvestFromObject(JSON.parse(txt)); } catch (_) {}
+        }
+      } catch (_) {}
+      return res;
+    };
+    wrappedFetch.__co2RankFlagWrapped = true;
+    window.fetch = wrappedFetch;
+  }
+
+  // Protegge il profilo locale da reset/fallback dopo RANKING o uscita room
+  function getLocalAccountSnapshot() {
+    const prof = readSessionProfile();
+    const acc = (window.Account && typeof window.Account === 'object') ? window.Account : null;
+    const name = String(window.communityAccountName || (prof && prof.username) || (acc && acc.username) || '').trim();
+    const isGuest = !name || /^guest\d*$/i.test(name);
+    return {
+      name: isGuest ? '' : name,
+      xp: prof && prof.xp != null ? prof.xp : null,
+      kills: prof && prof.kills != null ? prof.kills : null,
+      deaths: prof && prof.deaths != null ? prof.deaths : null,
+      level: prof && prof.level != null ? prof.level : null,
+      country: normCc(window.communityAccountCountry || (prof && prof.country))
+    };
+  }
+
+  const origOpen = GameController && GameController.prototype && GameController.prototype.OpenUserInfo;
+    if (typeof origOpen === 'function' && !origOpen.__co2RankFlagWrappedV2) {
+      const wrappedOpen = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
+        const snap = getLocalAccountSnapshot();
+        const rawTarget = String(name || '').trim();
+        const targetKey = rawTarget.toLowerCase();
+        const selfKey = String(snap.name || '').trim().toLowerCase();
+        const isSelf = Boolean(selfKey && targetKey && targetKey === selfKey);
+
+        // Applica lo snapshot locale SOLO al proprio profilo autenticato, mai ad altri giocatori o guest
+        if (isSelf && snap.name) {
+          if ((Number(xp) === 2500 || !Number(xp)) && Number(snap.xp) > 2500) xp = snap.xp;
+          if (!Number(kills) && Number(snap.kills) > 0) kills = snap.kills;
+          if (!Number(deaths) && Number(snap.deaths) > 0) deaths = snap.deaths;
+        }
+
+        const cc = normCc(country || flag) || (targetKey ? countryMap.get(targetKey) : '') || (isSelf ? snap.country : '') || '';
+        if (rawTarget && cc) rememberCountry(rawTarget, cc);
+        window.__co2ActiveUserInfo = { name: rawTarget, cc, isSelf, ts: Date.now() };
+
+        const out = origOpen.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, cc ? cc.toUpperCase() : country, clan, flag, extra);
+        try {
+          const win = this.UserInfoWindow;
+          if (win && typeof win.findByName === 'function') {
+            for (const btnName of ['SpectateBtn', 'SpectatePlayerBtn', 'SpectateButton']) {
+              const btn = win.findByName(btnName);
+              if (btn) btn.enabled = !isSelf;
+            }
+          }
+        } catch (_) {}
+        return out;
+      };
+      wrappedOpen.__co2RankFlagWrappedV2 = true;
+      GameController.prototype.OpenUserInfo = wrappedOpen;
+    }
+
+  function ensureOverlay() {
+    let el = document.getElementById(overlayId);
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = overlayId;
+    el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden;';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function makeFlagImg(cc, left, top, w, h) {
+    const img = document.createElement('img');
+    img.alt = cc.toUpperCase();
+    img.src = failedCodes.has(cc) ? svgFallback(cc) : ('https://flagcdn.com/w20/' + cc + '.png');
+    img.onerror = function () {
+      failedCodes.add(cc);
+      if (this.dataset.fb) { this.style.display = 'none'; return; }
+      this.dataset.fb = '1';
+      this.src = svgFallback(cc);
+    };
+    img.style.cssText =
+      'position:fixed;width:' + (w || 18) + 'px;height:' + (h || 12) + 'px;object-fit:cover;border-radius:2px;' +
+      'box-shadow:0 0 2px rgba(0,0,0,.85);left:' + Math.round(left) + 'px;top:' + Math.round(top) + 'px;';
+    return img;
+  }
+
+  function syncFlags() {
+    const canvas = document.querySelector('canvas');
+    const overlay = ensureOverlay();
+    if (!canvas || document.hidden) {
+      if (overlay.childNodes.length) overlay.replaceChildren();
+      return;
+    }
+    const app = window.pc && pc.Application && pc.Application.getApplication();
+    const root = app && app.root;
+    if (!root) return;
+
+    const snap = getLocalAccountSnapshot();
+    const fallbackCc = snap.country || normCc(window.communityAccountCountry);
+    const rect = canvas.getBoundingClientRect();
+    const frag = document.createDocumentFragment();
+
+    // 1) Card UserInfo visibile: bandiera accanto al nome e accanto al livello
+    const userInfoWin = root.findByName && root.findByName('UserInfoWindow');
+    const activeInfo = window.__co2ActiveUserInfo;
+    if (userInfoWin && userInfoWin.enabled && activeInfo && (Date.now() - activeInfo.ts) < 20000) {
+      const cc = normCc(activeInfo.cc) || countryMap.get(activeInfo.name.toLowerCase()) || fallbackCc;
+      if (cc) {
+        const cardW = Math.min(420, rect.width * 0.42);
+        const cardH = Math.min(210, rect.height * 0.34);
+        const cardLeft = rect.left + (rect.width - cardW) / 2;
+        const cardTop = rect.top + (rect.height - cardH) / 2;
+        frag.appendChild(makeFlagImg(cc, cardLeft + cardW * 0.32, cardTop + cardH * 0.24, 18, 12));
+        frag.appendChild(makeFlagImg(cc, cardLeft + cardW * 0.56, cardTop + cardH * 0.35, 16, 11));
+      }
+    }
+
+    // 2) Scoreboard pausa: bandiera allineata alle righe visibili
+    const pauseUi = root.findByName && root.findByName('PauseUI');
+    const list = app && app.__co2LastPlayerList;
+    if (pauseUi && pauseUi.enabled && Array.isArray(list)) {
+      const visibleRows = list.filter(r => r && r.enabled && r.children && r.children[5] && r.children[5].element);
+      if (visibleRows.length > 0) {
+        const tableCenterX = rect.left + rect.width * 0.5;
+        const tableTopY = rect.top + rect.height * 0.445;
+        visibleRows.forEach((row, idx) => {
+          const name = String(row.children[5].element.text || '').trim();
+          if (!name || name.toUpperCase() === 'PLAYER NAME') return;
+          const cc = countryMap.get(name.toLowerCase()) || (snap.name && name.toLowerCase() === snap.name.toLowerCase() ? fallbackCc : '');
+          if (!cc) return;
+          frag.appendChild(makeFlagImg(cc, tableCenterX - 122, tableTopY + idx * 26, 18, 12));
+        });
+      }
+    }
+
+    overlay.replaceChildren(frag);
+  }
+
+  detectOnceIpCountry();
+  setInterval(syncFlags, 350);
+})();
+
+
+(function () {
+  if (window.__co2CleanUserInfoHooked) return;
+  window.__co2CleanUserInfoHooked = true;
+  const countryMap = (window.__co2PlayerCountryMap = window.__co2PlayerCountryMap || new Map());
+
+  function normCc(v) {
+    const s = String(v || '').trim().toLowerCase();
+    return /^[a-z]{2}$/.test(s) && s !== 'xx' && s !== 't1' ? s : '';
+  }
+
+  const timer = setInterval(() => {
+    if (typeof GameController === 'undefined' || !GameController.prototype || typeof GameController.prototype.OpenUserInfo !== 'function') return;
+    clearInterval(timer);
+    if (GameController.prototype.OpenUserInfo.__co2CleanWrapped) return;
+
+    const origOpen = GameController.prototype.OpenUserInfo;
+    const wrapped = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
+      try {
+        const acc = (this.Menu && this.Menu.script && this.Menu.script.account) || window.Account;
+        const savedRaw = localStorage.getItem('co2_auth_session_v1');
+        const saved = savedRaw ? JSON.parse(savedRaw) : null;
+        const loggedName = (acc && acc.username) || window.communityAccountName || (saved && saved.username) || '';
+        const targetName = String(name || '').trim();
+        const isGuestSlot = !targetName || /^guest\d*$/i.test(targetName);
+        const mySfsName = String(this.SmartFoxServer && this.SmartFoxServer.sfs && this.SmartFoxServer.sfs.mySelf && this.SmartFoxServer.sfs.mySelf.name || '').trim();
+        const isSelf = Boolean(
+          (loggedName && targetName.toLowerCase() === loggedName.toLowerCase()) ||
+          (mySfsName && targetName.toLowerCase() === mySfsName.toLowerCase())
+        );
+
+        const cc = normCc(country || flag || window.communityAccountCountry || (saved && saved.country));
+        if (targetName && cc) countryMap.set(targetName.toLowerCase(), cc);
+        if (isSelf && loggedName && cc) countryMap.set(loggedName.toLowerCase(), cc);
+
+        const accName = String(acc && acc.username || '').trim();
+        const accMatchesTarget = Boolean(
+          accName && targetName &&
+          accName.toLowerCase() === targetName.toLowerCase()
+        );
+
+        if (isSelf && acc && acc.isLogged && accMatchesTarget) {
+          name = acc.username;
+          if (!(Number(kills) > 0) && Number(acc.kills) > 0) kills = acc.kills;
+          if (!(Number(deaths) > 0) && Number(acc.deaths) > 0) deaths = acc.deaths;
+          if (!(Number(xp) > 0) && Number(acc.xp) > 0) xp = acc.xp;
+        }
+
+        const res = origOpen.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra);
+
+        // Nascondi eventuale pulsante Spectate se la card aperta e' il giocatore locale
+        try {
+          const win = this.UserInfoWindow;
+          const btns = win && win.findByName ? [win.findByName('SpectateBtn'), win.findByName('SpectatePlayerBtn'), win.findByName('SpectateButton')] : [];
+          for (const b of btns) {
+            if (b) b.enabled = !isSelf;
+          }
+        } catch (_) {}
+
+        if (this.UserInfoFlag && this.UserInfoFlag.element && this.app && this.app.assets) {
+          const tex = cc ? this.app.assets.find(cc + '.png', 'texture') : null;
+          if (tex && tex.resource) {
+            this.UserInfoFlag.element.enabled = true;
+            this.UserInfoFlag.element.texture = tex.resource;
+          } else {
+            this.UserInfoFlag.element.enabled = false;
+          }
+        }
+        return res;
+      } catch (_) {
+        return origOpen.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra);
+      }
+    };
+    wrapped.__co2CleanWrapped = true;
+    GameController.prototype.OpenUserInfo = wrapped;
+  }, 150);
+})();
+
+
+(function () {
+  if (window.__co2TargetSafeUserInfoHooked) return;
+  window.__co2TargetSafeUserInfoHooked = true;
+  const iv = setInterval(() => {
+    if (typeof GameController === 'undefined' || !GameController.prototype || typeof GameController.prototype.OpenUserInfo !== 'function') return;
+    clearInterval(iv);
+    if (GameController.prototype.OpenUserInfo.__co2TargetSafe) return;
+    const orig = GameController.prototype.OpenUserInfo;
+    const wrapped = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
+      const res = orig.call(this, avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra);
+      try {
+        const sfsSelf = this.SmartFoxServer && this.SmartFoxServer.sfs && this.SmartFoxServer.sfs.mySelf;
+        const accObj = (this.Menu && this.Menu.script && this.Menu.script.account) || window.Account || null;
+        const candidates = [window.communityAccountName, sfsSelf && sfsSelf.name, accObj && accObj.username].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
+        const targetName = String(name || '').trim().toLowerCase();
+        const selfId = String((sfsSelf && sfsSelf.id) || (this.SmartFoxServer && this.SmartFoxServer.myId) || '').trim();
+        const targetId = String(avatarId || '').trim();
+        const isSelf = Boolean((targetName && candidates.includes(targetName)) || (selfId && targetId && selfId === targetId && /^guest[_-]?\d*$/i.test(targetName)));
+        const win = this.UserInfoWindow;
+        if (win && typeof win.findByName === 'function') {
+          for (const n of ['SpectateBtn', 'SpectatePlayerBtn', 'SpectateButton']) {
+            const b = win.findByName(n);
+            if (b) b.enabled = !isSelf;
+          }
+        }
+      } catch (_) {}
+      return res;
+    };
+    wrapped.__co2TargetSafe = true;
+    GameController.prototype.OpenUserInfo = wrapped;
+  }, 200);
+})();
+
+(function () {
+  if (window.__co2RoomIdentityGuardV1) return;
+  window.__co2RoomIdentityGuardV1 = true;
+
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  const roomRoster = (window.__co2RoomRoster = window.__co2RoomRoster || new Map());
+
+  function getAuthName() {
+    try {
+      const raw = localStorage.getItem('co2_auth_session_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.username) return String(parsed.username).trim();
+      }
+    } catch (_) {}
+    return String(window.communityAccountName || '').trim();
+  }
+
+  function installHooks() {
+    const gcProto = (typeof GameController !== 'undefined' && GameController.prototype) || null;
+    if (!gcProto) return false;
+
+    if (typeof gcProto.GetUserInfo === 'function' && !gcProto.GetUserInfo.__co2RoomGuard) {
+      const origGet = gcProto.GetUserInfo;
+      gcProto.GetUserInfo = function (id, fallbackName) {
+        const key = String(id ?? '').trim();
+        const known = roomRoster.get(key) || roomRoster.get(norm(fallbackName));
+        window.__co2LastRequestedUserInfo = {
+          id: key,
+          name: (known && known.name) || String(fallbackName || '').trim(),
+          ts: Date.now()
+        };
+        return origGet.apply(this, arguments);
+      };
+      gcProto.GetUserInfo.__co2RoomGuard = true;
+    }
+
+    if (typeof gcProto.OpenUserInfo === 'function' && !gcProto.OpenUserInfo.__co2RoomGuard) {
+      const origOpen = gcProto.OpenUserInfo;
+      gcProto.OpenUserInfo = function (avatarUrl, avatarId, name, rank, kills, deaths, xp, country, clan, flag, extra) {
+        const authName = getAuthName();
+        const pending = window.__co2LastRequestedUserInfo;
+        const freshPending = pending && (Date.now() - pending.ts) < 4000 ? pending : null;
+        const resolvedName = String(name || (freshPending && freshPending.name) || '').trim();
+        const isSelf = Boolean(authName && resolvedName && norm(authName) === norm(resolvedName));
+
+        // Registra il target reale solo se non è un rimbalzo del profilo locale su un altro player
+        if (resolvedName && freshPending && freshPending.id) {
+          roomRoster.set(freshPending.id, { name: resolvedName, ts: Date.now() });
+        }
+
+        const out = origOpen.call(
+          this,
+          avatarUrl,
+          avatarId,
+          resolvedName || name,
+          rank,
+          kills,
+          deaths,
+          xp,
+          country,
+          clan,
+          flag,
+          extra
+        );
+
+        try {
+          const win = this.UserInfoWindow;
+          if (win && typeof win.findByName === 'function') {
+            for (const btnName of ['SpectateBtn', 'SpectatePlayerBtn', 'SpectateButton']) {
+              const btn = win.findByName(btnName);
+              if (btn) btn.enabled = !isSelf;
+            }
+          }
+        } catch (_) {}
+
+        window.__co2ActiveUserInfo = { name: resolvedName, isSelf, ts: Date.now() };
+        return out;
+      };
+      gcProto.OpenUserInfo.__co2RoomGuard = true;
+    }
+
+    return true;
+  }
+
+  const timer = setInterval(() => {
+    if (installHooks()) clearInterval(timer);
+  }, 250);
+  setTimeout(() => clearInterval(timer), 30000);
+})();
+
+(function () {
+  if (window.__co2RealLogoutGuardV1) return;
+  window.__co2RealLogoutGuardV1 = true;
+
+  function purgeAuthState() {
+    window.__co2ForceGuestMode = true;
+    window.communityAccountName = '';
+    window.communityAccountCountry = '';
+    window.__co2ActiveUserInfo = null;
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (/auth|session|login|token|account|user/i.test(k) && /co2/i.test(k)) {
+          localStorage.removeItem(k);
+        }
+      }
+      localStorage.removeItem('co2_auth_session_v1');
+    } catch (_) {}
+    try { sessionStorage.clear(); } catch (_) {}
+  }
+
+  function wireLogoutButtons() {
+    const app = window.pc && pc.Application && pc.Application.getApplication && pc.Application.getApplication();
+    const rootUi = app && app.root && app.root.children && app.root.children[0] && app.root.children[0].children && app.root.children[0].children[1];
+    if (!rootUi || typeof rootUi.findByName !== 'function') return false;
+
+    const names = ['LogoutBtn', 'ProfileLobbyLogoutBtn', 'AccountLogoutBtn'];
+    let wired = 0;
+    for (const n of names) {
+      const btn = rootUi.findByName(n);
+      if (btn && btn.button && !btn.__co2LogoutWired) {
+        btn.__co2LogoutWired = true;
+        btn.button.on('click', function () {
+          purgeAuthState();
+        });
+        wired++;
+      }
+    }
+    return wired > 0;
+  }
+
+  const iv = setInterval(() => {
+    if (wireLogoutButtons()) clearInterval(iv);
+  }, 400);
+  setTimeout(() => clearInterval(iv), 30000);
 })();

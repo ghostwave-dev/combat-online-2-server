@@ -174,11 +174,21 @@ class Room {
   }
 
   leave(peer) {
-    if (!this.members.delete(peer.user.id)) return;
+    if (!peer || !peer.user) return;
+    const uid = peer.user.id;
+    let removed = false;
+    for (const [k, member] of [...this.members.entries()]) {
+      if (member === peer || k === uid || String(k) === String(uid)) {
+        this.members.delete(k);
+        removed = true;
+      }
+    }
+    if (!removed) return;
     this.releaseVehicle(peer);
-    this.broadcast({t: 'exit', id: peer.user.id});
+    this.broadcast({t: 'exit', id: uid});
     peer.room = null;
-    if (this.ownerId === peer.user.id) {
+    console.log('[ROOM LEAVE]', { roomId: this.id, uid, remaining: this.members.size });
+    if (this.ownerId === uid) {
       this.ownerId = this.members.values().next().value?.user.id ?? null;
       if (this.ownerId !== null) {
         this.broadcast({t:'room-state', ownerId:this.ownerId, antiCheatEnabled:this.antiCheatEnabled});
@@ -224,7 +234,7 @@ class Room {
     const weapon = peer.user.vars.CurrentWeapon;
     const rule = rules[weapon];
     if (!rule || !Number.isFinite(rule.interval) || rule.interval <= 0) return true;
-    const minimumInterval = Math.max(35, Math.floor(rule.interval * 0.75));
+    const minimumInterval = Math.max(25, Math.floor(rule.interval * 0.55));
     const previousShot = peer.fireTimes.get(weapon);
     if (previousShot !== undefined && now - previousShot < minimumInterval) {
       this.reportViolation(peer, 'fire-rate', now);
@@ -247,7 +257,7 @@ class Room {
     if (Math.hypot(position[0] - previous[0], position[2] - previous[2], verticalDelta) < 0.2) return;
     if (!peer.flight) peer.flight = {startedAt:now, startY:previous[1], peakY:position[1]};
     peer.flight.peakY = Math.max(peer.flight.peakY, position[1]);
-    if (now - peer.flight.startedAt >= 4000 && peer.flight.peakY - peer.flight.startY >= 8) {
+    if (now - peer.flight.startedAt >= 7000 && peer.flight.peakY - peer.flight.startY >= 16) {
       this.reportViolation(peer, 'flying', now);
       peer.flight = null;
     }
@@ -532,11 +542,15 @@ class Arena {
   }
 
   disconnect(peer) {
+    if (!peer) return;
     this.peers.delete(peer);
-    const {room} = peer;
+    const room = peer.room || [...this.rooms.values()].find(r => [...r.members.values()].includes(peer));
     if (!room) return;
     room.leave(peer);
-    if (!room.members.size && !room.permanent) this.rooms.delete(room.id);
+    if (!room.members.size && !room.permanent) {
+      this.rooms.delete(room.id);
+      console.log('[ROOM DESTROYED]', { roomId: room.id });
+    }
   }
 
   receive(peer, packet, now = Date.now()) {
@@ -594,7 +608,11 @@ class Arena {
       if (room.password !== pass) return fail('Wrong password');
       if (room.bans.has('name:' + peer.user.name.toLowerCase()) ||
           [...peer.identities].some(identity => room.bans.has(identity))) return fail('Banned from this room');
-      if (room.members.size >= room.map.capacity) return fail('Room is full');
+      const cap = Number.isFinite(Number(room.map?.capacity)) && Number(room.map.capacity) > 0 ? Number(room.map.capacity) : 8;
+      if (room.members.size >= cap) {
+        console.log('[JOIN FULL]', { id: room.id, code: room.code, members: room.members.size, cap, rawCap: room.map?.capacity, names: [...room.members.values()].map(m => m.user?.name) });
+        return fail('Room is full');
+      }
     } else return;
     room.join(peer, now);
   }
