@@ -49372,7 +49372,7 @@ window.COMMUNITY_ORIGIN = "";
     return button;
   }
   function show(menu, title) {
-    if (menu.DisableButtons || document.getElementById('community-dialog')) return;
+    if (true) return; // community-dialog disabled
     menu.entity.sound.play('Button');
     const dialog = text('dialog');
     dialog.id = 'community-dialog';
@@ -49655,7 +49655,7 @@ window.COMMUNITY_ORIGIN = "";
       const root = menu.MainMenuRoot;
       const inMenu = Boolean(root &&
         (typeof root.enabledInHierarchy === 'boolean' ? root.enabledInHierarchy : root.enabled));
-      if (!inMenu || menu.DisableButtons || document.getElementById('community-dialog')) {
+      if (true) {
         scheduleWelcome(menu,1000);
         return;
       }
@@ -49909,7 +49909,7 @@ window.COMMUNITY_ORIGIN = "";
   function installCredit(menu) {
     let credit = document.getElementById('community-credit');
     if (!credit) {
-      credit = text('div','revived by deaddev ;)','community-credit');
+      credit = text('div','revived by Ghost_Wave ;)','community-credit');
       credit.id = 'community-credit';
       credit.setAttribute('aria-hidden','true');
       document.body.append(credit);
