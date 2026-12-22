@@ -23351,11 +23351,17 @@ SmartFoxServer.prototype.onLoginError = function (_argument2188) {
   this.Disconnect(false);
 };
 SmartFoxServer.prototype.onRoomJoinError = function (_argument2189) {
-  _argument2189.errorMessage.includes("is full") ? this.Menu.script.mainMenu.ShowFloatingMessage("THIS ROOM IS ALREADY FULL.") : _argument2189.errorMessage.includes("Wrong password") ? (this.ForceGetCacheOnLeaveRoom = true, this.Menu.script.mainMenu.ShowFloatingMessage("WRONG ROOM PASSWORD. PLEASE TRY AGAIN.")) : this.Menu.script.mainMenu.ShowFloatingMessage("UNABLE TO JOIN THIS ROOM.");
-  console.log(_argument2189.errorMessage);
-  this.Menu.script.mainMenu.RoomInfoWindow.enabled = false;
-  this.Disconnect(false);
-};
+    const isHostCreate = this.ConnectMode === "CreateRoom" || (typeof location !== "undefined" && location.search && location.search.includes("role=host"));
+    const errMsg = (_argument2189 && _argument2189.errorMessage) || "";
+    if (!isHostCreate) {
+      errMsg.includes("is full") ? this.Menu.script.mainMenu.ShowFloatingMessage("THIS ROOM IS ALREADY FULL.") : errMsg.includes("Wrong password") ? (this.ForceGetCacheOnLeaveRoom = true, this.Menu.script.mainMenu.ShowFloatingMessage("WRONG ROOM PASSWORD. PLEASE TRY AGAIN.")) : this.Menu.script.mainMenu.ShowFloatingMessage("UNABLE TO JOIN THIS ROOM.");
+    } else {
+      console.info("[CO2][CreateRoom] Suppressing onRoomJoinError popup in host/create mode", errMsg);
+    }
+    console.log(errMsg);
+    this.Menu.script.mainMenu.RoomInfoWindow.enabled = false;
+    if (!isHostCreate) this.Disconnect(false);
+  };
 SmartFoxServer.prototype.RoomJoinVars = function (_argument2190) {
   this.CurrentTeam = "Spectator";
   let _country = this.Account.country,
@@ -23801,6 +23807,8 @@ SmartFoxServer.prototype.Disconnect = function (_argument2228, _argument2229) {
       if (window._communityConnection && typeof window._communityConnection.disconnect === "function") {
         window._communityConnection.disconnect();
       }
+      window._communityConnection = null;
+      if (typeof window.resetP2PJoinState === "function") window.resetP2PJoinState();
     } catch (_) {}
     this.socket = null;
     true === _argument2228 ? this.sfs && ("Guest" === this.Account.username && false === this.Account.isLogged ? (this.sfs.disconnect(), this.sfs = null) : this.sfs.send(new SFS2X.LogoutRequest())) : (this.sfs && this.sfs.disconnect(), this.sfs = null);
@@ -24357,10 +24365,6 @@ SmartFoxServer.prototype.CreateRoom = function () {
   clearTimeout(this.__co2CreateRoomTimer);
   this.__co2CreateRoomTimer = setTimeout(function () {
     if (this.ConnectMode === "CreateRoom" && (!this.sfs || !this.sfs.lastJoinedRoom)) {
-      if (window._communityConnection || window.__co2MpTicket || (location && location.search && location.search.includes("role=host"))) {
-        console.info("[CO2][CreateRoom] Skipping timeout disconnect in host/community mode", { mapId: this.Id });
-        return;
-      }
       console.warn("[CO2][CreateRoom] No room join ack after ExtensionRequest createRoom", { mapId: this.Id, ip: this.LastIp });
       try {
         this.Menu && this.Menu.script && this.Menu.script.mainMenu && this.Menu.script.mainMenu.CloseStatus && this.Menu.script.mainMenu.CloseStatus();
