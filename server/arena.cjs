@@ -602,6 +602,7 @@ class Arena {
       if (!map) return fail('Unknown map');
       if (this.rooms.size >= this.maxRooms) return fail('Server is full');
       room = this.create(map, pass);
+      room.join(peer, now);
     } else if (packet.t === 'join') {
       room = this.rooms.get(packet.id);
       if (!room) return fail('Room unavailable');
