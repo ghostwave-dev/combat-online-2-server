@@ -24357,6 +24357,10 @@ SmartFoxServer.prototype.CreateRoom = function () {
   clearTimeout(this.__co2CreateRoomTimer);
   this.__co2CreateRoomTimer = setTimeout(function () {
     if (this.ConnectMode === "CreateRoom" && (!this.sfs || !this.sfs.lastJoinedRoom)) {
+      if (window._communityConnection || window.__co2MpTicket || (location && location.search && location.search.includes("role=host"))) {
+        console.info("[CO2][CreateRoom] Skipping timeout disconnect in host/community mode", { mapId: this.Id });
+        return;
+      }
       console.warn("[CO2][CreateRoom] No room join ack after ExtensionRequest createRoom", { mapId: this.Id, ip: this.LastIp });
       try {
         this.Menu && this.Menu.script && this.Menu.script.mainMenu && this.Menu.script.mainMenu.CloseStatus && this.Menu.script.mainMenu.CloseStatus();
