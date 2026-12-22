@@ -48735,10 +48735,12 @@ window.COMMUNITY_ORIGIN = "";
           try { room.count && room.count(); } catch (_) {}
           const wasOwner = room && room.ownerId !== undefined && String(room.ownerId) === String(targetId);
           const remaining = room?.players ? room.players.size : 0;
+          console.warn('[EXIT]', { targetId, wasOwner, remaining, readyState: this.socket?.readyState });
           this.emit(E.USER_EXIT_ROOM, {user: resolvedUser || {id: targetId, name: 'Player'}, room});
-          if (wasOwner && remaining === 0) {
+          if (wasOwner) {
             const game = this.listeners.get(E.ROOM_JOIN)?.context;
             const menu = game?.Menu?.script?.mainMenu;
+            try { menu?.popup?.OpenPopup && menu.popup.OpenPopup('ROOM CLOSED', 'THE HOST LEFT THE ROOM.'); } catch (_) {}
             try { menu?.CloseStatus && menu.CloseStatus(); } catch (_) {}
             try { this.disconnect(); } catch (_) {}
             try { game?.Disconnect && game.Disconnect(false); } catch (_) {}
