@@ -2,7 +2,7 @@
 let __co2WorkerPublicJwk = null;
 let __co2WorkerKeyPromise = null;
 const __co2SeenJti = new Map();
-const __co2WorkerAuthReady = true;
+let __co2WorkerAuthState = 'pending';
 
 function __co2B64uToBytes(str) {
   const b64 = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
@@ -42,6 +42,9 @@ async function __co2VerifyWorkerTicket(token, nowMs) {
     return { ok: false, reason: 'invalid_claims' };
   }
   if (payload.exp <= Math.floor(nowMs / 1000)) return { ok: false, reason: 'expired_ticket' };
+  if (__co2WorkerAuthState !== 'ready') {
+    return { ok: false, reason: 'auth_not_ready' };
+  }
   const key = await __co2GetWorkerKey();
   if (!key) return { ok: false, reason: 'unsupported_crypto' };
   const ok = await globalThis.crypto.subtle.verify(
@@ -679,9 +682,24 @@ importScripts('/worker.js');
 if (typeof addEventListener === 'function') {
   addEventListener('message', function (ev) {
     const d = ev && ev.data;
-    if (d && d.type === 'init_auth' && d.jwk) {
-      __co2WorkerPublicJwk = d.jwk;
-      __co2WorkerKeyPromise = null;
-    }
+    if (!d || d.type !== 'init_auth') return;
+
+    __co2WorkerAuthState = 'pending';
+    __co2WorkerPublicJwk = d.jwk || null;
+    __co2WorkerKeyPromise = null;
+
+    void (async () => {
+      try {
+        if (!d.jwk) throw new Error('Missing public key');
+        const key = await __co2GetWorkerKey();
+        if (!key) throw new Error('Ed25519 key import failed');
+        __co2WorkerAuthState = 'ready';
+        postMessage({ type: 'auth_ready' });
+      } catch (error) {
+        __co2WorkerAuthState = 'failed';
+        console.warn('[CO2] Worker authentication initialization failed:', error);
+        postMessage({ type: 'auth_error', reason: 'unsupported_crypto' });
+      }
+    })();
   });
 }
