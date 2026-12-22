@@ -48658,7 +48658,7 @@ window.COMMUNITY_ORIGIN = "";
         case 'pong': {
       const rawLag = Number.isFinite(packet.time) ? Math.max(0, (performance.now() - packet.time) / 2) : 0;
       const pingVal = Math.min(999, Math.max(1, Math.ceil(rawLag)));
-      const me = session?.mySelf || this.mySelf;
+      const me = this.lastJoinedRoom?.mySelf || this.mySelf;
       if (me) {
         if (typeof me.setVariable === 'function') {
           me.setVariable('Ping', pingVal);
@@ -48733,7 +48733,17 @@ window.COMMUNITY_ORIGIN = "";
             }
           }
           try { room.count && room.count(); } catch (_) {}
-          return this.emit(E.USER_EXIT_ROOM, {user: resolvedUser || {id: targetId, name: 'Player'}, room});
+          const wasOwner = room && room.ownerId !== undefined && String(room.ownerId) === String(targetId);
+          const remaining = room?.players ? room.players.size : 0;
+          this.emit(E.USER_EXIT_ROOM, {user: resolvedUser || {id: targetId, name: 'Player'}, room});
+          if (wasOwner && remaining === 0) {
+            const game = this.listeners.get(E.ROOM_JOIN)?.context;
+            const menu = game?.Menu?.script?.mainMenu;
+            try { menu?.CloseStatus && menu.CloseStatus(); } catch (_) {}
+            try { this.disconnect(); } catch (_) {}
+            try { game?.Disconnect && game.Disconnect(false); } catch (_) {}
+          }
+          return;
         }
         case 'vars':
           if (!user) return;
