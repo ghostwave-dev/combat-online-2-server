@@ -890,6 +890,7 @@ case 'ViewCaptures.php': {
       return respond(res, 200, '|EU');
     case 'UpdateServerPlayers.php':
     case 'CreateEvent.php':
+      return respond(res, 200, 'No active event found.');
     case 'GetRoomLastMessage.php':
       return respond(res, 200, '');
     case 'GetOptions.php':
@@ -922,7 +923,10 @@ case 'ViewCaptures.php': {
               console.error('Official GetMap returned invalid data for map', fields.id);
             }
           } catch (error) {
-            console.error('Official GetMap failed for map', fields.id, error.message);
+            const mapId = fields && fields.id != null ? String(fields.id).trim() : '';
+            if (mapId) {
+              console.error('Official GetMap failed for map', mapId, error.message);
+            }
           }
           return respond(res, ...localMap(fields));
         })();
