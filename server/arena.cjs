@@ -194,6 +194,9 @@ class Room {
         this.broadcast({t:'room-state', ownerId:this.ownerId, antiCheatEnabled:this.antiCheatEnabled});
       }
     }
+    if (!this.permanent && this.members.size === 0 && this.arena?.rooms) {
+      this.arena.rooms.delete(this.id);
+    }
   }
 
   setTeam(peer, requested) {
