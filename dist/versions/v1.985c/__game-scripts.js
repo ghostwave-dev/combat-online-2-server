@@ -7966,7 +7966,7 @@ Ranking.prototype.GetRanking = function () {
     value: _value837,
     offset: this.currentRankingOffset
   }, function (_argument766, _argument767) {
-    if (_argument766) return console.log(_argument766), self_ranking.LoadingRankingMessage("RANKING UNAVAILABLE..", false), self_ranking.rankingWaitingResponse = false, void (self_ranking.isFetchingRanking = false);
+    if (_argument766) return console.log(_argument766), self_ranking.LoadingRankingMessage("NETWORK ERROR. TRY LATER..", false), self_ranking.rankingWaitingResponse = false, void (self_ranking.isFetchingRanking = false);
     if (!_argument767 || !_argument767.includes("|") || !_argument767.includes("/")) return self_ranking.LoadingRankingMessage("NO RANKING FOUND..", false), self_ranking.rankingWaitingResponse = false, void (self_ranking.isFetchingRanking = false);
     self_ranking.CloseLoadingRankingMessage();
     let _value838 = _argument767.trim().split("/").filter(_argument768 => "" !== _argument768.trim());
