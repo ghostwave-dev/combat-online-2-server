@@ -48562,7 +48562,7 @@ window.COMMUNITY_ORIGIN = "";
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       const useP2P = Boolean(window.communityP2PConnect && window.PeerSocket);
       const socket = this.socket = useP2P ? new window.PeerSocket() : new WebSocket(url);
-      if (!useP2P && !window.__co2MpTicketRequested) {
+      const __hasAuth = (() => { try { return Boolean(localStorage.getItem('co2_auth_session_v1') || sessionStorage.getItem('co2_auth_session_v1')); } catch (_) { return false; } })(); if ((!useP2P || __hasAuth) && !window.__co2MpTicketRequested) {
         window.__co2MpTicketRequested = true;
         (async () => {
           try {
