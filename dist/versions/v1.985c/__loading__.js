@@ -6,7 +6,7 @@ pc.script.createLoadingScreen(function (app) {
 
         var credit = document.createElement('div');
         credit.id = 'splash-credit';
-        credit.textContent = 'revived by Ghost_Wave ;)';
+        credit.textContent = 'revived by deaddev';
         wrapper.appendChild(credit);
 
         var splash = document.createElement('div');
