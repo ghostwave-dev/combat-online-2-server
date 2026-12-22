@@ -47,16 +47,35 @@ test('creates a room from a registered official map', () => {
 test('browser worker registers official maps without exposing placeholder rooms', async () => {
   const packets = [];
   const workerSource = fs.readFileSync(path.join(__dirname, '../dist/worker.js'), 'utf8');
+  const workerMessageListeners = [];
   const context = vm.createContext({
     crypto: webcrypto,
+    atob: value => Buffer.from(value, 'base64').toString('binary'),
+    TextDecoder: require('node:util').TextDecoder,
+    TextEncoder: require('node:util').TextEncoder,
     console,
     setInterval: () => 0,
     postMessage: packet => packets.push(packet),
+    addEventListener: (type, listener) => {
+      if (type === 'message') workerMessageListeners.push(listener);
+    },
     importScripts: () => vm.runInContext(workerSource, context)
   });
   const arenaWorker = fs.readFileSync(path.join(__dirname, '../dist/arena-worker.js'), 'utf8');
   vm.runInContext(arenaWorker, context, {timeout: 5000});
-  context.__co2WorkerPublicJwk = getPublicTicketKeyJwk();
+
+  for (const listener of workerMessageListeners) {
+    listener({data: {type: 'init_auth', jwk: getPublicTicketKeyJwk()}});
+  }
+  let authReady = false;
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 15));
+    if (packets.some(packet => packet && packet.type === 'auth_ready')) {
+      authReady = true;
+      break;
+    }
+  }
+  assert.ok(authReady, 'expected auth_ready after importing worker public key');
 
   context.onmessage({data: {type: 'register-map', map: {
     id: '470',
@@ -79,6 +98,15 @@ test('browser worker registers official maps without exposing placeholder rooms'
       .find(msg => msg && msg.t === 'welcome');
     if (found) { welcomePacket = found; break; }
   }
+  if (!welcomePacket) {
+    console.log('[WORKER DIAGNOSTIC]', {
+      authState: context.__co2WorkerAuthState,
+      packets: packets.map(packet => {
+        if (typeof packet?.raw !== 'string') return packet;
+        try { return JSON.parse(packet.raw); } catch (_) { return packet; }
+      })
+    });
+  }
   assert.ok(welcomePacket, 'expected welcome packet from worker');
   assert.deepEqual(welcomePacket.rooms, []);
 
@@ -95,7 +123,34 @@ test('browser worker registers official maps without exposing placeholder rooms'
   context.onmessage({data: {id: guestPeerId, raw: 'open'}});
   const banIdentity = 'b'.repeat(32);
   context.onmessage({data: {id: guestPeerId, raw: JSON.stringify({t:'hello', authTicket: ticketFor('GuestUser', Date.now(), 60, 'p2p-guest'), banIdentity})}});
+
+  let guestWelcome = null;
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 15));
+    guestWelcome = packets
+      .filter(packet => packet.id === guestPeerId)
+      .map(packet => {
+        try { return JSON.parse(packet.raw); } catch (_) { return null; }
+      })
+      .find(packet => packet && packet.t === 'welcome');
+    if (guestWelcome) break;
+  }
+  assert.ok(guestWelcome, 'expected guest welcome before join');
+
   context.onmessage({data: {id: guestPeerId, raw: JSON.stringify({t:'join', id:joined.room.id})}});
+
+  let guestJoined = false;
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 15));
+    guestJoined = packets
+      .filter(packet => packet.id === guestPeerId)
+      .some(packet => {
+        try { return JSON.parse(packet.raw).t === 'joined'; } catch (_) { return false; }
+      });
+    if (guestJoined) break;
+  }
+  assert.ok(guestJoined, 'expected guest to join room before moderation');
+
   context.onmessage({data: {id: 1, raw: JSON.stringify({
     t:'action', cmd:'moderate', data:{command:'antiCheat', enabled:false}
   })}});
@@ -128,11 +183,38 @@ test('browser worker registers official maps without exposing placeholder rooms'
   context.onmessage({data:{id:guestPeerId,raw:'close'}});
   const returningPeerId = '3'.repeat(64);
   context.onmessage({data:{id:returningPeerId,raw:'open'}});
-  send(returningPeerId, {t:'hello', name:'Renamed', banIdentity});
+  send(returningPeerId, {
+    t:'hello',
+    authTicket:ticketFor('Renamed', Date.now(), 60, 'p2p-guest'),
+    banIdentity
+  });
+
+  let returningWelcome = false;
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 15));
+    returningWelcome = packets
+      .filter(packet => packet.id === returningPeerId)
+      .some(packet => {
+        try { return JSON.parse(packet.raw).t === 'welcome'; } catch (_) { return false; }
+      });
+    if (returningWelcome) break;
+  }
+  assert.ok(returningWelcome, 'expected returning account to authenticate before join');
+
   send(returningPeerId, {t:'join', id:joined.room.id});
-  const denied = packets.filter(packet => packet.id === returningPeerId)
-    .map(packet => typeof packet.raw === 'string' ? JSON.parse(packet.raw) : null)
-    .find(packet => packet && packet.t === 'failed');
+
+  let denied = null;
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 15));
+    denied = packets
+      .filter(packet => packet.id === returningPeerId)
+      .map(packet => {
+        try { return JSON.parse(packet.raw); } catch (_) { return null; }
+      })
+      .find(packet => packet && packet.t === 'failed');
+    if (denied) break;
+  }
+  assert.ok(denied, 'expected banned account join to be rejected');
   assert.equal(denied.reason, 'Banned from this room');
 });
 
@@ -441,4 +523,75 @@ test('rejects replayed and expired tickets', () => {
   arena.receive(p3, {t: 'hello', authTicket: expired}, 15000);
   assert.equal(p3.user, null);
   assert.ok(p3Packets.some(p => p.t === 'auth_error' && p.reason === 'expired_ticket'));
+});
+
+test('host map endpoint authenticates independent accounts and validates requests', async t => {
+  const app = createServer();
+  await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+  t.after(() => app.close());
+
+  const base = 'http://127.0.0.1:' + app.server.address().port;
+  const mapFor = (id, name) => ({
+    id,
+    name,
+    mode: 'DEATHMATCH',
+    settings: {MaxPlayers: '8', RoundTime: '6 MINUTES'},
+    objects: [{name: 'Spawn', tags: ['Object']}]
+  });
+
+  async function registerMap(username, map) {
+    return fetch(base + '/api/maps/host', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        ticket: issueMpTicket({username, scope: 'mp'}),
+        map
+      })
+    });
+  }
+
+  const firstMap = mapFor('account_one_map', 'Account One Map');
+  const firstResponse = await registerMap('AccountOne', firstMap);
+  assert.equal(firstResponse.status, 200);
+  assert.deepEqual(await firstResponse.json(), {ok: true, id: firstMap.id});
+
+  const secondMap = mapFor('account_two_map', 'Account Two Map');
+  const secondResponse = await registerMap('AccountTwo', secondMap);
+  assert.equal(secondResponse.status, 200);
+  assert.deepEqual(await secondResponse.json(), {ok: true, id: secondMap.id});
+
+  assert.equal(app.arena.maps.get(firstMap.id).author, 'AccountOne');
+  assert.equal(app.arena.maps.get(secondMap.id).author, 'AccountTwo');
+  assert.equal(app.arena.maps.get(firstMap.id).name, firstMap.name);
+  assert.equal(app.arena.maps.get(secondMap.id).name, secondMap.name);
+
+  const invalidTicket = await fetch(base + '/api/maps/host', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      ticket: 'invalid.ticket.signature',
+      map: mapFor('invalid_ticket_map', 'Invalid Ticket Map')
+    })
+  });
+  assert.equal(invalidTicket.status, 401);
+
+  const invalidJson = await fetch(base + '/api/maps/host', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: '{"ticket":'
+  });
+  assert.equal(invalidJson.status, 400);
+
+  const invalidMap = await registerMap('AccountOne', {
+    id: 'invalid_map',
+    settings: [],
+    objects: []
+  });
+  assert.equal(invalidMap.status, 400);
+
+  const wrongMethod = await fetch(base + '/api/maps/host');
+  assert.equal(wrongMethod.status, 405);
+
+  assert.equal(app.arena.maps.has('invalid_ticket_map'), false);
+  assert.equal(app.arena.maps.has('invalid_map'), false);
 });
