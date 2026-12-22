@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {WebSocketServer, WebSocket} = require('ws');
 const {Arena} = require('./arena.cjs');
-const {issueMpTicket, verifyAndConsumeMpTicket, getPublicTicketKeyJwk} = require('./mp-ticket.cjs');
+const {issueMpTicket, verifyAndConsumeMpTicket, verifyEd25519Signature, getPublicTicketKeyJwk} = require('./mp-ticket.cjs');
 const {maps} = require('./maps.cjs');
 const {publicOrigin} = require('./origin.cjs');
 
@@ -890,6 +890,7 @@ case 'ViewCaptures.php': {
       return respond(res, 200, '|EU');
     case 'UpdateServerPlayers.php':
     case 'CreateEvent.php':
+      return respond(res, 200, 'No active event found.');
     case 'GetRoomLastMessage.php':
       return respond(res, 200, '');
     case 'GetOptions.php':
@@ -922,7 +923,10 @@ case 'ViewCaptures.php': {
               console.error('Official GetMap returned invalid data for map', fields.id);
             }
           } catch (error) {
-            console.error('Official GetMap failed for map', fields.id, error.message);
+            const mapId = fields && fields.id != null ? String(fields.id).trim() : '';
+            if (mapId) {
+              console.error('Official GetMap failed for map', mapId, error.message);
+            }
           }
           return respond(res, ...localMap(fields));
         })();
@@ -1109,6 +1113,24 @@ case 'ViewCaptures.php': {
   }
 }
 
+async function readBody(req, maxBytes = 65536) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(Object.assign(new Error('body_too_large'), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
 async function request(arena, req, res, clientOrigin) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -1147,49 +1169,35 @@ async function request(arena, req, res, clientOrigin) {
 }
 if (pathname.startsWith('/content/_PHP/')) {
     if (!['GET','HEAD','POST'].includes(req.method)) return respond(res, 405, '');
-    let fields;
-    try {
-      let preCaptureBuf = null;
-  if (pathname.endsWith('/UploadGameCapture.php')) {
-    preCaptureBuf = await new Promise((resolve) => {
-      const chunks = [];
-      let total = 0;
-      req.on('data', (c) => {
-        total += c.length;
-        if (total <= 1600000) chunks.push(c);
-      });
-      req.on('end', () => resolve(Buffer.concat(chunks)));
-      req.on('error', () => resolve(null));
-    });
-  }
-      fields = await params(req, url, (pathname.endsWith('/SaveMap.php') || pathname.endsWith('/UploadGameCapture.php')) ? MAX_MAP_UPLOAD_BYTES : 8192);
-      if (preCaptureBuf && preCaptureBuf.length > 100) {
-    if (!fields || typeof fields !== 'object') fields = {};
-    const soi = preCaptureBuf.indexOf(Buffer.from([0xff, 0xd8]));
-    fields._rawJpegBuf = soi >= 0 ? preCaptureBuf.subarray(soi) : preCaptureBuf;
-  }
+    const maxUploadBytes = (pathname.endsWith('/SaveMap.php') || pathname.endsWith('/UploadGameCapture.php')) ? MAX_MAP_UPLOAD_BYTES : 8192;
+    const capturePromise = pathname.endsWith('/UploadGameCapture.php')
+      ? new Promise((resolve) => {
+          const chunks = [];
+          let total = 0;
+          req.on('data', (c) => {
+            total += c.length;
+            if (total <= 1600000) chunks.push(c);
+          });
+          req.on('end', () => resolve(Buffer.concat(chunks)));
+          req.on('error', () => resolve(null));
+        })
+      : Promise.resolve(null);
 
-    } catch (error) {
-      return respond(res, error instanceof RangeError ? 413 : 400, 'Invalid request');
-    }
-    return api(arena, req.method, pathname.slice('/content/_PHP/'.length), fields, res);
-  }
-  if (req.method !== 'GET' && req.method !== 'HEAD') return respond(res, 405, '');
-  if (pathname === '/api/version') {
-    const origin = req.headers.origin;
-    if (origin === 'http://localhost:8080' || origin === 'http://127.0.0.1:8080') {
-      res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Vary', 'Origin');
-    }
-    return respond(res, 200, JSON.stringify({game:'combat-online-2', infiniteRespawn:true}), json);
-  }
-  if (pathname === '/healthz') return respond(res, 200, JSON.stringify({ok:true, rooms:arena.rooms.size, players:arena.players}), json);
-  if (pathname === '/api/auth/mp-ticket-key') {
-    return respond(res, 200, JSON.stringify({ ok: true, jwk: getPublicTicketKeyJwk() }), json);
+    return capturePromise
+      .then(async (preCaptureBuf) => {
+        let fields = await params(req, url, maxUploadBytes);
+        if (preCaptureBuf && preCaptureBuf.length > 100) {
+          if (!fields || typeof fields !== 'object') fields = {};
+          const soi = preCaptureBuf.indexOf(Buffer.from([0xff, 0xd8]));
+          fields._rawJpegBuf = soi >= 0 ? preCaptureBuf.subarray(soi) : preCaptureBuf;
+        }
+        return api(arena, req.method, pathname.slice('/content/_PHP/'.length), fields, res);
+      })
+      .catch((error) => respond(res, error instanceof RangeError ? 413 : 400, 'Invalid request'));
   }
   if (pathname === '/api/auth/mp-ticket') {
-    if (method === 'OPTIONS') return respond(res, 204, '');
-    if (method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
+    if (req.method === 'OPTIONS') return respond(res, 204, '');
+    if (req.method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
     return (async () => {
       try {
         const rawBody = await readBody(req, 16384);
@@ -1212,6 +1220,63 @@ if (pathname.startsWith('/content/_PHP/')) {
         return respond(res, 500, JSON.stringify({ ok: false, error: 'ticket_error' }), json);
       }
     })();
+  }
+  if (pathname === '/api/maps/host') {
+    if (req.method === 'OPTIONS') return respond(res, 204, '');
+    if (req.method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
+    return (async () => {
+      try {
+        const rawBody = await readBody(req, 512 * 1024);
+        let body = {};
+        try { body = JSON.parse(rawBody || '{}'); } catch (_) {
+          return respond(res, 400, JSON.stringify({ ok: false, error: 'invalid_json' }), json);
+        }
+        const ticket = typeof body.ticket === 'string' ? body.ticket.trim() : '';
+        const authCheck = verifyEd25519Signature(ticket, { now: Date.now(), expectedScope: 'mp' });
+        if (!ticket || !authCheck || !authCheck.ok) {
+          return respond(res, 401, JSON.stringify({ ok: false, error: 'unauthorized' }), json);
+        }
+        const map = body.map || {};
+        const id = String(map.id || '').trim();
+        const name = String(map.name || map.MapName || id).trim();
+        const mode = String(map.mode || map.GameMode || 'DEATHMATCH').trim();
+        const settings = map.settings;
+        const objects = map.objects;
+        if (!id || !/^[A-Za-z0-9_-]{1,64}$/.test(id) ||
+            !settings || typeof settings !== 'object' || Array.isArray(settings) ||
+            !Array.isArray(objects) || objects.length > 2000) {
+          return respond(res, 400, JSON.stringify({ ok: false, error: 'invalid_map' }), json);
+        }
+        const capacity = Math.min(32, Math.max(2, parseInt(String(settings.MaxPlayers || '8'), 10) || 8));
+        arena.register({
+          id,
+          name: name.slice(0, 80),
+          mode: mode.slice(0, 32),
+          capacity,
+          author: String(authCheck.payload?.sub || 'Host').slice(0, 32),
+          preview: String(map.preview || '').slice(0, 64),
+          settings,
+          objects
+        });
+        return respond(res, 200, JSON.stringify({ ok: true, id }), json);
+      } catch (err) {
+        console.error('maps/host error:', err && err.message ? err.message : err);
+        return respond(res, 500, JSON.stringify({ ok: false, error: 'host_map_error' }), json);
+      }
+    })();
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') return respond(res, 405, '');
+  if (pathname === '/api/version') {
+    const origin = req.headers.origin;
+    if (origin === 'http://localhost:8080' || origin === 'http://127.0.0.1:8080') {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    return respond(res, 200, JSON.stringify({game:'combat-online-2', infiniteRespawn:true}), json);
+  }
+  if (pathname === '/healthz') return respond(res, 200, JSON.stringify({ok:true, rooms:arena.rooms.size, players:arena.players}), json);
+  if (pathname === '/api/auth/mp-ticket-key') {
+    return respond(res, 200, JSON.stringify({ ok: true, jwk: getPublicTicketKeyJwk() }), json);
   }
   if (pathname === '/api/rooms') return respond(res, 200, JSON.stringify(arena.list()), json);
   if (pathname === '/api/status') return respond(res, 200, JSON.stringify(arena.status()), json);
