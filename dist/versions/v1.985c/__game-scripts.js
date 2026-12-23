@@ -21670,7 +21670,7 @@ SmartFoxServer.prototype.GetHealth = function () {
   }
 };
 SmartFoxServer.prototype.TryCreateRoom = function (_argument1989, _argument1990, _argument1991, _argument1992, _argument1993, _argument1994, _argument1995, _argument1996, _argument1997) {
-  try { if (window.communityP2PJoinTimer) { clearTimeout(window.communityP2PJoinTimer); window.communityP2PJoinTimer = null; } const _u = new URL(window.location.href); _u.searchParams.delete("room"); _u.searchParams.delete("id"); _u.searchParams.delete("code"); _u.searchParams.set("role", "host"); history.replaceState(null, "", _u.toString()); if (window.__co2HadRoomSession) { window.location.replace(_u.toString()); return; } } catch (_) {} this.ConnectMode = "CreateRoom";
+  try { if (window.communityP2PJoinTimer) { clearTimeout(window.communityP2PJoinTimer); window.communityP2PJoinTimer = null; } const _u = new URL(window.location.href); _u.searchParams.delete("room"); _u.searchParams.delete("id"); _u.searchParams.delete("code"); _u.searchParams.set("role", "host"); history.replaceState(null, "", _u.toString()); if (window.__co2HadRoomSession && !sessionStorage.getItem("__co2ReloadedCreateRoom")) { sessionStorage.setItem("__co2ReloadedCreateRoom", "1"); window.location.replace(_u.toString()); return; } try { sessionStorage.removeItem("__co2ReloadedCreateRoom"); } catch (_) {} } catch (_) {} this.ConnectMode = "CreateRoom";
   this.Preview = _argument1989;
   this.GameMode = _argument1990;
   this.MapSettings = _argument1991;
@@ -23454,6 +23454,7 @@ SmartFoxServer.prototype.IsOPValid = function (_argument2193) {
   return true;
 };
 SmartFoxServer.prototype.onRoomJoin = function (_argument2197) {
+  try { window.__co2HadRoomSession = true; } catch (_) {}
   try {
     this.Menu.script.mainMenu.EnterPasswordInput.script.input.element ? this.Menu.script.mainMenu.EnterPasswordInput.script.input.element.value = "" : this.Menu.script.mainMenu.EnterPasswordInput.script.input.value = "";
     this.Menu.script.mainMenu.CreateRoomPassword = "";
