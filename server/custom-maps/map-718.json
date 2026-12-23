@@ -1,10 +1,10 @@
 {
-  "id": "717",
+  "id": "718",
   "name": "EASY GHOST PARKOUR",
   "mode": "DEATHMATCH",
   "capacity": 16,
   "author": "Hitmanua",
-  "preview": "easy-parkour-pro-ua-717",
+  "preview": "easy-ghost-parkour-718",
   "settings": {
     "MapName": "EASY GHOST PARKOUR",
     "GameMode": "DEATHMATCH",
@@ -7759,6 +7759,32 @@
         "x": -38.81800079345703,
         "y": 57.797000885009766,
         "z": -73.26000213623047
+      },
+      "rot": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "texture": "",
+      "scripts": null
+    },
+    {
+      "name": "RPG",
+      "tags": [
+        "Object",
+        "Model",
+        "PickupMap",
+        "RPG"
+      ],
+      "pos": {
+        "x": -18.25,
+        "y": 6.824999809265137,
+        "z": 1.690000057220459
       },
       "rot": {
         "x": 0,
