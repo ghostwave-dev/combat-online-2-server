@@ -4760,7 +4760,7 @@ MainMenu.prototype.GetMapList = function (_argument358, _argument359, _argument3
   let _value478 = 0;
   true === IsPoki && (_value478 = 1);
   "Latest" === _argument358 && true === this.ShowApprovedMaps && (_value478 = 1);
-  this.currentRequest = pc.http.post("https://combatonline2.com/content/_PHP/GetMapList.php", {
+  this.currentRequest = pc.http.post("/content/_PHP/GetMapList.php", {
     offset: this.currentOffsetMapList,
     mode: _argument358,
     search: _argument359,
