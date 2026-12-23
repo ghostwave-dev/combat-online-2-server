@@ -20963,7 +20963,7 @@ SmartFoxServer.prototype.LoadPlayerList = function () {
   }.bind(this)), _value2166.findByName("Top_PlayerListUI_OptionsBtn").button.on("click", function (_argument1933) {
     true !== this.Menu.script.mainMenu.DisableButtons && (this.Menu.script.mainMenu.StartDisableButtons(), true === IsMobile ? this.Options.OpenOptions2() : this.Options.OpenOptions(true));
   }.bind(this)), true === this.isDisconnected()) return;
-  let _value2167 = this.sfs.lastJoinedRoom.getUserList();
+  let _value2167 = this.sfs.lastJoinedRoom.getUserList(); try { const _ex = window.__co2RecentlyExited; if (_ex && _ex.size) { const _now = Date.now(); for (const [k, exp] of [..._ex.entries()]) { if (exp <= _now) _ex.delete(k); } const _myId = this.sfs && this.sfs.mySelf ? String(this.sfs.mySelf.id) : null; _value2167 = _value2167.filter(u => !u || String(u.id) === _myId || !_ex.has(String(u.id))); } } catch (_) {}
   var _value2168 = this.PlayerListInfoTop_PlayerListUI.clone();
   _value2168.enabled = true;
   this.PlayerListUI_temp.push(_value2168);
@@ -23330,7 +23330,7 @@ SmartFoxServer.prototype.onUserExitRoom = function (_argument2186) {
         for (const k of [...r.players.keys()]) {
           if (String(k) === String(_user2.id)) r.players.delete(k);
         }
-        try { r.count && r.count(); } catch (_) {}
+        try { r.count && r.count(); } catch (_) {} try { window.__co2RecentlyExited = window.__co2RecentlyExited || new Map(); window.__co2RecentlyExited.set(String(_user2.id), Date.now() + 15000); if (Array.isArray(r._userList)) r._userList = r._userList.filter(u => u && String(u.id) !== String(_user2.id)); if (r._usersById && typeof r._usersById.delete === "function") { for (const k of [...r._usersById.keys()]) { if (String(k) === String(_user2.id)) r._usersById.delete(k); } } } catch (_) {}
       }
     } catch (_) {}
     if (this.sfs && this.sfs.mySelf !== _user2) console.log(_user2.name + " left the room");
