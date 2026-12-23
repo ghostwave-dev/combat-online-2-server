@@ -147,4 +147,17 @@ const maps = [
   })
 ];
 
+const fs = require('fs');
+
+const path = require('path');
+const customDir = path.join(__dirname, 'custom-maps');
+if (fs.existsSync(customDir)) {
+  for (const fileName of fs.readdirSync(customDir).filter((f) => f.endsWith('.json'))) {
+    const customMap = JSON.parse(fs.readFileSync(path.join(customDir, fileName), 'utf8'));
+    if (!maps.some((m) => String(m.id) === String(customMap.id))) {
+      maps.push(customMap);
+    }
+  }
+}
+
 module.exports = {maps, TEAM, SOLO};
