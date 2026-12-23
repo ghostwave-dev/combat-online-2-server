@@ -21691,7 +21691,10 @@ SmartFoxServer.prototype.Connect = function (_argument1999) {
   if (serversList.forEach(_argument2000 => {
     _argument2000.serverip && _argument2000.priority && _argument2000.serverip === _argument1999 && (_value2302 = _argument2000.priority);
   }), this.lastPriority = _value2302, this.SetPriority(_value2302), this.sfs && this.sfs.isConnected && "CreateRoom" !== this.ConnectMode && this.LastIp === _argument1999 && "Guest" !== this.Account.username && true === this.Account.isLogged) return this.IsLogoutMode = true, this.AddListeners(), this.Login(), void console.log("Reconnect same session..");
-  this.sfs && this.sfs.isConnected && this.sfs.disconnect();
+  if (this.sfs) {
+    try { this.sfs.removeEventListener && this.sfs.disconnect(); } catch (_) {}
+    if ("CreateRoom" === this.ConnectMode) { this.sfs = null; this.LastIp = ""; }
+  }
   this.IsLogoutMode = false;
   var _options19 = {};
   customip && (_argument1999 = customip);
