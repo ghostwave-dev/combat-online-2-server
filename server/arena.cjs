@@ -174,7 +174,8 @@ class Room {
   }
 
   leave(peer) {
-    if (!peer || !peer.user) return;
+    if (!peer || !peer.user || peer._leaving) return;
+    peer._leaving = true;
     const uid = peer.user.id;
     let removed = false;
     for (const [k, member] of [...this.members.entries()]) {
@@ -188,11 +189,9 @@ class Room {
     this.broadcast({t: 'exit', id: uid});
     peer.room = null;
     console.log('[ROOM LEAVE]', { roomId: this.id, uid, remaining: this.members.size });
-    if (this.ownerId === uid) {
+    if (this.ownerId === uid || !this.members.has(this.ownerId)) {
       this.ownerId = this.members.values().next().value?.user.id ?? null;
-      if (this.ownerId !== null) {
-        this.broadcast({t:'room-state', ownerId:this.ownerId, antiCheatEnabled:this.antiCheatEnabled});
-      }
+      this.broadcast({t:'room-state', ownerId:this.ownerId, antiCheatEnabled:this.antiCheatEnabled});
     }
   }
 
