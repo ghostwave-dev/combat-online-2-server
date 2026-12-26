@@ -48593,7 +48593,7 @@ window.COMMUNITY_ORIGIN = "";
         window._communityConnection = this;
       const url = new URL('/play', window.COMMUNITY_ORIGIN || location.origin);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-      const useP2P = Boolean(window.communityP2PConnect && window.PeerSocket);
+      const useP2P = Boolean(window.__co2ForceP2P && window.communityP2PConnect && window.PeerSocket);
       const socket = this.socket = useP2P ? new window.PeerSocket() : new WebSocket(url);
       if (!useP2P && !window.__co2MpTicketRequested) {
         window.__co2MpTicketRequested = true;
@@ -48880,7 +48880,7 @@ window.COMMUNITY_ORIGIN = "";
   const connectGameServer = SmartFoxServer.prototype.Connect;
   SmartFoxServer.prototype.Connect = function (...args) {
     const previous = window.communityP2PConnect;
-    window.communityP2PConnect = !!window.PeerSocket;
+    window.communityP2PConnect = Boolean(window.__co2ForceP2P && window.PeerSocket);
     try {
       return connectGameServer.apply(this, args);
     } finally {

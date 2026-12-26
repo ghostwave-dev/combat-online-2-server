@@ -437,7 +437,7 @@ async function publishRoom(){
     }else deliver(raw)
    })
   }
-  channel.onclose=()=>{drop(id);if(!host&&typeof window!=="undefined"&&typeof window.clearP2PRoomUrl==="function"){try{window.clearP2PRoomUrl()}catch(_){}}}
+  channel.onclose=()=>{drop(id)}
  }
  async function handle({type,id,value}){
   if(type==='ready'){if(host)activate();return}
