@@ -1,7 +1,7 @@
 (()=>{
  const params=new URLSearchParams(location.search)
  const requestedRole=params.get('role')
- const suppliedKey=new URLSearchParams(location.hash.slice(1)).get('group')||params.get('group')
+ const suppliedKey=new URLSearchParams(location.hash.slice(1)).get('group')
  const guest=requestedRole==='guest'
 const keepGuestMenu=()=>{
  const baseHref=typeof location!=='undefined'&&typeof location.href==='string'&&location.href?location.href:((typeof location!=='undefined'&&location.origin)?location.origin+'/versions/v1.985c/':'http://localhost/versions/v1.985c/')
@@ -27,7 +27,11 @@ if(guest)window.returnToP2PHostMenu=()=>{
   location.replace(url.toString())
  }
 }
- const hasValidGroup=/^[A-F0-9]{32}$/i.test(suppliedKey||'');const fallbackRoom=params.get('room')||(()=>{try{return sessionStorage.getItem('co2_p2p_room')||''}catch{return ''}})();if(guest&&!hasValidGroup&&!/^[1-9]\d{0,11}$/.test(fallbackRoom||'')){window.joinPublicP2PRoom=async()=>{throw new Error('Open the host lobby to join public rooms')};window.returnToP2PHostMenu();return}
+ if(guest&&!/^[A-F0-9]{32}$/i.test(suppliedKey||'')){
+  window.joinPublicP2PRoom=async()=>{throw new Error('Open the host lobby to join public rooms')}
+  window.returnToP2PHostMenu()
+  return
+ }
  const key=/^[A-F0-9]{32}$/i.test(suppliedKey||'')?suppliedKey:
   [...crypto.getRandomValues(new Uint8Array(16))].map(value=>value.toString(16).padStart(2,'0')).join('').toUpperCase()
  if(!guest&&!suppliedKey){
