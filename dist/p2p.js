@@ -95,7 +95,7 @@ if(host&&worker){__co2InitWorkerAuth()}
    protected:protectedFlag==='1'
   }
  }
- if(typeof window!=="undefined"){window.addEventListener("pagehide",closePublishedRoom);window.addEventListener("beforeunload",closePublishedRoom)}
+ if(typeof window!=="undefined"){window.addEventListener("pagehide",()=>{if(publishTimer){clearInterval(publishTimer);publishTimer=null}});window.addEventListener("beforeunload",()=>{if(publishTimer){clearInterval(publishTimer);publishTimer=null}})}
  function closePublishedRoom(){
   if(publishTimer){clearInterval(publishTimer);publishTimer=null}
   for(const reservation of pendingJoins.values())clearTimeout(reservation.timer)
@@ -490,7 +490,7 @@ async function publishRoom(){
  },count=>{
   if(host&&count&&!ready)activate()
  })
- if(host)window.addEventListener('pagehide',closePublishedRoom,{once:true})
+ /* keep P2P room listed when host leaves */
  setTimeout(()=>{if(!ready)stop()},45000)
 })()
 
@@ -498,9 +498,15 @@ window.clearP2PRoomUrl = () => {
   try { sessionStorage.setItem("co2_skip_autoroom_v1", "1"); } catch (_) {}
   try {
     const u = new URL(location.href);
+    const wasGuest = u.searchParams.get("role") === "guest";
     u.searchParams.delete("room");
-    if (u.searchParams.get("role") === "guest") u.searchParams.set("role", "host");
+    u.searchParams.delete("id");
+    u.searchParams.delete("code");
+    u.searchParams.delete("group");
+    if (wasGuest) u.searchParams.set("role", "host");
     u.hash = "";
-    history.replaceState(null, "", u.pathname + (u.search ? u.search : ""));
+    const next = u.pathname + (u.search ? "?" + u.searchParams.toString() : "");
+    history.replaceState(null, "", next);
+    if (wasGuest && typeof location.replace === "function") location.replace(u.origin + next);
   } catch (_) {}
 };
