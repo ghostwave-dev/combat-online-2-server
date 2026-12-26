@@ -48610,15 +48610,6 @@ window.COMMUNITY_ORIGIN = "";
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       const useP2P = Boolean(window.__co2ForceP2P && window.communityP2PConnect && window.PeerSocket);
       const socket = this.socket = useP2P ? new window.PeerSocket() : new WebSocket(url);
-      /* __CO2_PLAY_CREATE_QUEUE__ */
-      if (!useP2P && this.ConnectMode === "CreateRoom" && !this.__co2PlayCreateQueued) {
-        this.__co2PlayCreateQueued = true;
-        this.send({
-          t: "create",
-          map: String(this.Id || ""),
-          password: String(this.CreateRoomPassword || "")
-        });
-      }
       if (!useP2P && !window.__co2MpTicketRequested) {
         window.__co2MpTicketRequested = true;
         (async () => {
