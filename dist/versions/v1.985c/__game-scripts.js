@@ -23826,6 +23826,7 @@ SmartFoxServer.prototype.__co2StopOwnConnPing = function () {
   this.__co2OwnConnPingStarted = false;
 };
 SmartFoxServer.prototype.ForceDisconnect = function () {
+    try { if (window.__co2LastRealStats && !window.__co2StatsGuard) { window.__co2StatsGuard = true; } } catch (_) {}
   try { this.__co2StopOwnConnPing && this.__co2StopOwnConnPing(); } catch (_) {}
   this.Menu.script.mainMenu.CloseStatus();
   this.RemoveListener();
