@@ -9542,6 +9542,21 @@ Region.prototype.stopAllGetServerRooms = function () {
   }
 };
 Region.prototype.GetRooms = function (_argument933, _argument934, _argument935) {
+  /* __CO2_API_ROOMS_FETCH__ */
+  var __co2Region = this;
+  var __co2Origin = (typeof window !== "undefined" && window.COMMUNITY_ORIGIN) ? window.COMMUNITY_ORIGIN : "";
+  if (typeof fetch === "function") {
+    fetch(__co2Origin + "/api/rooms", { cache: "no-store" })
+      .then(function (r) { return (r && r.ok) ? r.json() : null; })
+      .then(function (payload) {
+        var rooms = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.rooms) ? payload.rooms : []);
+        __co2Region.__co2ApiRooms = rooms;
+        if (typeof renderPublicRooms === "function" && __co2Region.publicRoomDirectoryActive) {
+          renderPublicRooms(__co2Region);
+        }
+      })
+      .catch(function () {});
+  }
   this.serversResponded++;
   if (!Array.isArray(_argument933) || _argument933.length === 0) {
     if (this.serversResponded >= (this.expectedServers || 1)) {
@@ -48595,6 +48610,15 @@ window.COMMUNITY_ORIGIN = "";
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       const useP2P = Boolean(window.__co2ForceP2P && window.communityP2PConnect && window.PeerSocket);
       const socket = this.socket = useP2P ? new window.PeerSocket() : new WebSocket(url);
+      /* __CO2_PLAY_CREATE_QUEUE__ */
+      if (!useP2P && this.ConnectMode === "CreateRoom" && !this.__co2PlayCreateQueued) {
+        this.__co2PlayCreateQueued = true;
+        this.send({
+          t: "create",
+          map: String(this.Id || ""),
+          password: String(this.CreateRoomPassword || "")
+        });
+      }
       if (!useP2P && !window.__co2MpTicketRequested) {
         window.__co2MpTicketRequested = true;
         (async () => {

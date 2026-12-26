@@ -565,9 +565,15 @@ class Arena {
         this.disconnect(peer);
       };
       let vName = 'Player';
-      if (typeof this.verifyMpTicket === 'function' && typeof packet.authTicket === 'string' && packet.authTicket) {
+      if (typeof this.verifyMpTicket === 'function') {
+        if (typeof packet.authTicket !== 'string' || !packet.authTicket) {
+          return authErr('missing_ticket');
+        }
         const verified = this.verifyMpTicket(packet.authTicket, {now});
-        if (verified && verified.ok && verified.username) vName = String(verified.username).trim();
+        if (!verified || !verified.ok || !verified.username) {
+          return authErr((verified && verified.reason) || 'invalid_ticket');
+        }
+        vName = String(verified.username).trim();
       } else if (typeof packet.name === 'string' && packet.name.trim()) {
         vName = packet.name.trim();
       }
@@ -605,7 +611,6 @@ class Arena {
       if (!map) return fail('Unknown map');
       if (this.rooms.size >= this.maxRooms) return fail('Server is full');
       room = this.create(map, pass);
-      room.join(peer, now);
     } else if (packet.t === 'join') {
       room = this.rooms.get(packet.id);
       if (!room) return fail('Room unavailable');
