@@ -21235,7 +21235,8 @@ SmartFoxServer.prototype.PlayerDeath = function (_argument1955, _argument1956) {
   }.bind(this), 1500), true === CrazyGames_SDK && this.StartShowDeathTimer());
 };
 SmartFoxServer.prototype.StartShowDeathTimer = function () {
-    if (true !== this.waitingDeathTimer && true !== this.RespawnCountDown.enabled && true !== this.YouDied.enabled) {
+  if (!this.__co2InstantRespawnTimer) { this.__co2InstantRespawnTimer = setTimeout(function () { this.__co2InstantRespawnTimer = null; if (this.InGame && this.InGame() && typeof this.SpawnPlayer === "function") this.SpawnPlayer(); }.bind(this), 120); }
+  if (true !== this.waitingDeathTimer && true !== this.RespawnCountDown.enabled && true !== this.YouDied.enabled) {
     if (pc.now() - this.lastDeathScreenTime < 30000) return this.fastRespawn = true, this.waitingDeathTimer = false, void (this.serverReadyToRespawn = false);
     this.fastRespawn = false;
     true === this.GameController.RoundEndUI.enabled && (this.GameController.RoundEndUI.enabled = false);
