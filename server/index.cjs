@@ -1417,7 +1417,7 @@ function createServer(options = {}) {
   wss.on('connection', socket => {
     const peer = arena.connect(packet => {
       if (socket.readyState !== WebSocket.OPEN) return;
-      if (socket.bufferedAmount > 1024 * 1024) { console.log('[WS BUF_TERM]', { uid: peer.user?.id, roomId: peer.room?.id, buf: socket.bufferedAmount }); return socket.terminate(); }
+      if (socket.bufferedAmount > 2 * 1024 * 1024) { console.log('[WS BUF_TERM]', { uid: peer.user?.id, roomId: peer.room?.id, buf: socket.bufferedAmount }); return socket.terminate(); }
       socket.send(JSON.stringify(packet));
     });
     let count = 0, since = Date.now();
@@ -1435,7 +1435,7 @@ function createServer(options = {}) {
       }
       arena.receive(peer, packet, now);
     });
-    socket.on('error', err => { console.log('[WS ERR]', { uid: peer.user?.id, roomId: peer.room?.id, msg: err?.message || '' }); socket.terminate(); });
+    socket.on('error', err => { console.log('[WS ERR]', { uid: peer.user?.id, roomId: peer.room?.id, msg: err?.message || '' }); if (socket.readyState === WebSocket.OPEN) socket.terminate(); });
     socket.on('close', (code, reason) => {
       console.log('[WS CLOSE]', { uid: peer.user?.id, roomId: peer.room?.id, code, reason: reason?.toString?.() || '' });
       arena.disconnect(peer);
