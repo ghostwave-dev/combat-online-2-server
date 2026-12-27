@@ -9330,6 +9330,30 @@ Region.prototype.RequestServers = function () {
 Region.prototype.TryGetRoomsLoaded = function (_argument916) {
   /* __CO2_TRY_REFRESH_ROOMS__ */
   try {
+    if (this.MainMenu && this.MainMenu.currenGalleryMode === 'Servers' && !this.__co2ApiRoomsPollTimer) {
+      let ticks = 0;
+      this.__co2ApiRoomsPollTimer = setInterval(() => {
+        ticks++;
+        if (!this.MainMenu || this.MainMenu.currenGalleryMode !== 'Servers' || ticks > 8) {
+          clearInterval(this.__co2ApiRoomsPollTimer);
+          this.__co2ApiRoomsPollTimer = null;
+          return;
+        }
+        const origin = (typeof window !== "undefined" && window.COMMUNITY_ORIGIN) ? window.COMMUNITY_ORIGIN : "";
+        if (typeof fetch === "function") {
+          fetch(origin + "/api/rooms", { cache: "no-store" })
+            .then(r => r && r.ok ? r.json() : null)
+            .then(payload => {
+              const rooms = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.rooms) ? payload.rooms : []);
+              this.__co2ApiRooms = rooms;
+              if (typeof renderPublicRooms === "function") renderPublicRooms(this);
+            })
+            .catch(() => {});
+        }
+      }, 3000);
+    }
+  } catch (_) {}
+  try {
     const origin = (typeof window !== "undefined" && window.COMMUNITY_ORIGIN) ? window.COMMUNITY_ORIGIN : "";
     if (typeof fetch === "function") {
       fetch(origin + "/api/rooms", { cache: "no-store" })
