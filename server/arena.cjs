@@ -313,21 +313,9 @@ class Room {
       } else if (vector(data.Position, 3, 500)) {
         const elapsed = Math.max(0, now - peer.lastPositionAt);
         const delta = vars.Position && Math.hypot(...data.Position.map((v,i) => v - vars.Position[i]));
-        const speedLimit = 3.2 + 0.042 * elapsed;
-        if (elapsed > 0 && elapsed <= 5000 && delta > speedLimit) {
-          peer._speedStrikes = (peer._speedStrikes || 0) + 1;
-          if (peer._speedStrikes >= 2) {
-            this.reportViolation(peer, 'speed', now);
-            peer._speedStrikes = 0;
-          }
-        } else if (elapsed > 2500) {
-          peer._speedStrikes = 0;
-        }
-        else if (!peer.lastPositionAt || !delta || delta <= speedLimit) {
-          patch.Position = data.Position;
-          if (vars.Position) this.trackFlight(peer, vars.Position, data.Position, now);
+        patch.Position = data.Position;
           peer.lastPositionAt = now;
-        }
+          peer._desyncDrops = 0;
       }
       if (vector(data.Rotation, 2, 1.01)) patch.Rotation = data.Rotation;
       for (const key of ['Animation', 'CurrentGround']) if (label(data[key])) patch[key] = data[key];
@@ -340,7 +328,7 @@ class Room {
   }
 
   damage(peer, hit, now, self = false) {
-    const target = self ? peer : this.members.get(hit.targetid);
+    const target = self ? peer : (this.members.get(hit.targetid) || [...this.members.values()].find(m => String(m?.user?.id) === String(hit.targetid)));
     const from = peer.user.vars;
     if (from.Health <= 0 && peer.reviveAt && now < peer.reviveAt - 2000) {
       this.reportViolation(peer, 'godmode', now);
@@ -381,7 +369,7 @@ class Room {
     if (this.map.mode !== TEAM && Health <= 100) Health = 0;
     if (Health) return this.change(target, {Health});
     if (self && target.lastHit && now - target.lastHit.at <= 55000 && to.Health <= 100) {
-      const attacker = this.members.get(target.lastHit.id);
+      const attacker = this.members.get(target.lastHit.id) || [...this.members.values()].find(m => String(m?.user?.id) === String(target.lastHit.id));
       if (attacker && attacker.user.vars.TeamName !== 'Spectator' && attacker.user.vars.TeamName !== to.TeamName) {
         return this.eliminate(target, attacker, target.lastHit.item, now);
       }

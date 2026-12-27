@@ -1417,12 +1417,12 @@ function createServer(options = {}) {
   wss.on('connection', socket => {
     const peer = arena.connect(packet => {
       if (socket.readyState !== WebSocket.OPEN) return;
-      if (socket.bufferedAmount > 512 * 1024) return socket.terminate();
+      if (socket.bufferedAmount > 2 * 1024 * 1024) { console.log('[WS BUF_TERM]', { uid: peer.user?.id, roomId: peer.room?.id, buf: socket.bufferedAmount }); return socket.terminate(); }
       socket.send(JSON.stringify(packet));
     });
     let count = 0, since = Date.now();
     socket.alive = true;
-    socket.on('pong', () => {socket.alive = true;});
+    socket.on('pong', () => {socket.alive = true; socket._missedPongs = 0;});
     socket.on('message', (buffer, binary) => {
       const now = Date.now();
       if (now - since >= 1000) { count = 0; since = now; }
