@@ -1249,7 +1249,21 @@ if (pathname.startsWith('/content/_PHP/')) {
     if (req.method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
     return (async () => {
       try {
-        const rawBody = await readBody(req, 16384);
+        const rawBody = await new Promise((resolve, reject) => {
+          let total = 0;
+          const chunks = [];
+          req.on('data', (chunk) => {
+            total += chunk.length;
+            if (total > 16384) {
+              reject(new RangeError('Body too large'));
+              req.destroy();
+              return;
+            }
+            chunks.push(chunk);
+          });
+          req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+          req.on('error', reject);
+        });
         let parsed = {};
         try { parsed = JSON.parse(rawBody || '{}'); } catch (_) {}
         let token = typeof parsed.token === 'string' ? parsed.token.trim() : '';
