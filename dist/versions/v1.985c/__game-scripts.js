@@ -51249,6 +51249,23 @@ walkRoot(window.pc?.app?.root);
         btn.button.on('click', function () {
           purgeAuthState();
           try {
+            window.__co2MpTicket = null;
+            window.__co2MpTicketRequested = false;
+            if (window._communityConnection) {
+              try {
+                if (typeof window._communityConnection.disconnect === 'function') {
+                  window._communityConnection.disconnect();
+                } else if (window._communityConnection.socket && window._communityConnection.socket.readyState <= 1) {
+                  window._communityConnection.socket.close(1000, 'logout');
+                }
+              } catch (_) {}
+              window._communityConnection = null;
+            }
+          } catch (_) {}
+          try {
+            document.cookie = 'co2_auth_session=; Path=/; Max-Age=0; SameSite=Lax';
+          } catch (_) {}
+          try {
             const u = new URL(window.location.href);
             u.searchParams.delete('room');
             u.searchParams.delete('id');
