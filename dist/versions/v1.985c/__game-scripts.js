@@ -9332,9 +9332,9 @@ Region.prototype.TryGetRoomsLoaded = function (_argument916) {
   try {
     if (this.MainMenu && this.MainMenu.currenGalleryMode === 'Servers' && !this.__co2ApiRoomsPollTimer) {
       let ticks = 0;
-      this.__co2ApiRoomsPollTimer = setInterval(() => {
+      const runApiPoll = () => {
         ticks++;
-        if (!this.MainMenu || this.MainMenu.currenGalleryMode !== 'Servers' || ticks > 8) {
+        if (!this.MainMenu || this.MainMenu.currenGalleryMode !== 'Servers' || ticks > 12) {
           clearInterval(this.__co2ApiRoomsPollTimer);
           this.__co2ApiRoomsPollTimer = null;
           return;
@@ -9350,7 +9350,9 @@ Region.prototype.TryGetRoomsLoaded = function (_argument916) {
             })
             .catch(() => {});
         }
-      }, 3000);
+      };
+      setTimeout(runApiPoll, 150);
+      this.__co2ApiRoomsPollTimer = setInterval(runApiPoll, 1500);
     }
   } catch (_) {}
   try {
@@ -48699,7 +48701,7 @@ window.COMMUNITY_ORIGIN = "";
       clearInterval(this.monitor);
       if (!enable) return;
       const ping = () => this.send({t:'ping', time:performance.now()});
-      this.monitor = setInterval(ping, seconds * 1000);
+      this.monitor = setInterval(ping, Math.max(3, Number(seconds) || 3) * 1000);
       ping();
     }
     send(packet) {
@@ -48765,7 +48767,16 @@ window.COMMUNITY_ORIGIN = "";
           const pingCell = row?.children?.[8];
           const nameText = row?.children?.[5]?.element?.text;
           if (pingCell?.element && (!me.name || !nameText || nameText === me.name)) {
-            pingCell.element.text = String(pingVal);
+            {
+            const now = performance.now();
+            window.__co2SmoothPing = (typeof window.__co2SmoothPing === 'number')
+              ? (window.__co2SmoothPing * 0.65 + pingVal * 0.35)
+              : pingVal;
+            if (!window.__co2LastPingUiAt || (now - window.__co2LastPingUiAt) >= 2500) {
+              window.__co2LastPingUiAt = now;
+              pingCell.element.text = String(Math.round(window.__co2SmoothPing));
+            }
+          }
           }
         }
       }
@@ -49276,6 +49287,20 @@ window.SFS2X = {
     region.MainMenu.MapListPrevioustBtn.button.active = false;
     region.MainMenu.MapListNextBtn.button.active = false;
     region.MainMenu.LoadingMapsMessage('CONNECTING TO PUBLIC ROOMS...', true);
+    /* __CO2_DIR_IMMEDIATE_FETCH__ */
+    try {
+      const origin = (typeof window !== "undefined" && window.COMMUNITY_ORIGIN) ? window.COMMUNITY_ORIGIN : "";
+      if (typeof fetch === "function") {
+        fetch(origin + "/api/rooms", { cache: "no-store" })
+          .then(r => r && r.ok ? r.json() : null)
+          .then(payload => {
+            const rooms = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.rooms) ? payload.rooms : []);
+            region.__co2ApiRooms = rooms;
+            if (typeof renderPublicRooms === "function") renderPublicRooms(region);
+          })
+          .catch(() => {});
+      }
+    } catch (_) {}
     try {
       region._communityRoomDirectory = window.nostrDirectory(event => {
         const key = event.pubkey + ':' + event.roomId;
