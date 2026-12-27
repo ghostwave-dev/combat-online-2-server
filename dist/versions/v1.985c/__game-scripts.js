@@ -48850,7 +48850,7 @@ window.COMMUNITY_ORIGIN = "";
 
   window.SFS2X = {
     ...native, SmartFox: Connection,
-    LoginRequest: class { constructor(account) { this.t = 'hello'; this.name = readName(account); } },
+    LoginRequest: class { constructor(account) { this.t = 'hello'; this.name = readName(account); const t = (typeof window !== 'undefined' && (window.__co2MpTicket || (account && account.authTicket))) || ''; if (t) this.authTicket = t; } },
     LogoutRequest: class { constructor() { this.t = 'logout'; } },
     JoinRoomRequest: class {
       constructor(room, pass) { this.t = 'join'; this.id = room.id; this.pass = pass || ''; }
