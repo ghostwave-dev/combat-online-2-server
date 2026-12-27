@@ -47,7 +47,7 @@ function issueMpTicket({ username, kind = 'account', scope = 'mp', ttlSec = DEFA
     v: 2,
     alg: 'EdDSA',
     sub: cleanUser,
-    kind: 'account',
+    kind: kind === 'guest' ? 'guest' : 'account',
     scope: String(scope || 'mp'),
     jti: crypto.randomUUID(),
     iat: Math.floor(now / 1000),
@@ -93,7 +93,7 @@ function verifyAndConsumeMpTicket(token, { now = Date.now(), expectedScope = nul
   const { jti, exp, sub, scope } = res.payload;
   if (consumedJti.has(jti)) return { ok: false, reason: 'replay_ticket' };
   consumedJti.set(jti, exp * 1000 + 5000);
-  return { ok: true, username: sub, kind: 'account', scope, jti };
+  return { ok: true, username: sub, kind: res.payload.kind === 'guest' ? 'guest' : 'account', scope, jti };
 }
 
 function getPublicTicketKeyJwk() {

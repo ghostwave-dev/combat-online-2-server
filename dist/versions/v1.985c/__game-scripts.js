@@ -49149,8 +49149,37 @@ window.SFS2X = {
     if (!region.publicRoomDirectoryActive || region.AutoQuickPlay ||
         region.MainMenu.currenGalleryMode !== 'Servers') return;
     const passFilter = String(window.__co2RoomPassFilter || 'ALL').toUpperCase();
-    const rooms = [...publicRooms.values()].filter(item => item.expiresAt > Date.now())
-      .map(item => item.room).filter(room => room.players < room.capacity)
+    const apiRooms = Array.isArray(region.__co2ApiRooms) ? region.__co2ApiRooms : [];
+    const mappedApiRooms = apiRooms.map(r => {
+      const parts = String(r && r.name || '').split('|');
+      const mapName = parts[0] || ('Room ' + (r && r.id || ''));
+      const locked = Boolean(parts[1]);
+      const mode = parts[2] || 'FFA';
+      const preview = parts[3] || '';
+      const code = parts[4] || String(r && r.id || '');
+      const author = parts[6] || 'Community';
+      const players = Number(r && r.count || 0);
+      const capacity = Number(r && r.capacity || 12);
+      return {
+        roomId: code,
+        name: mapName,
+        hostName: author,
+        mode,
+        mapId: parts[5] || '',
+        preview,
+        players,
+        capacity,
+        locked,
+        _fromApiRooms: true
+      };
+    });
+    const baseRooms = [...publicRooms.values()].filter(item => item.expiresAt > Date.now()).map(item => item.room);
+    const seen = new Set(baseRooms.map(rm => String(rm.roomId || rm.name)));
+    for (const ar of mappedApiRooms) {
+      const key = String(ar.roomId || ar.name);
+      if (!seen.has(key)) { seen.add(key); baseRooms.push(ar); }
+    }
+    const rooms = baseRooms.filter(room => room.players < room.capacity)
       .filter(room => {
         const isLocked = Boolean(room.locked);
         if (passFilter === 'OPEN') return !isLocked;

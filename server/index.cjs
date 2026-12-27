@@ -1276,7 +1276,17 @@ if (pathname.startsWith('/content/_PHP/')) {
             } catch (_) {}
           }
         }
-        if (!token) return respond(res, 401, JSON.stringify({ ok: false, error: 'missing_token' }), json);
+        if (!token) {
+          if (parsed && (parsed.guest === true || parsed.kind === 'guest')) {
+            const rawGuest = typeof parsed.username === 'string' ? parsed.username.trim() : '';
+            const guestName = /^Guest[\d_-]{1,11}$/i.test(rawGuest)
+              ? rawGuest
+              : ('Guest' + String(crypto.randomInt(1000, 999999)));
+            const ticket = issueMpTicket({ username: guestName, kind: 'guest', scope: 'mp-guest', ttlSec: 60 });
+            return respond(res, 200, JSON.stringify({ ok: true, username: guestName, kind: 'guest', ticket, expiresInSec: 60 }), json);
+          }
+          return respond(res, 401, JSON.stringify({ ok: false, error: 'missing_token' }), json);
+        }
         const store = await loadAuthStore();
         const sess = store.sessions && store.sessions[token];
         const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
