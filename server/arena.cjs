@@ -228,25 +228,13 @@ class Room {
     const prevCount = (now - last <= windowMs) ? (peer.violationCounts.get(type) || 0) : 0;
     const count = prevCount + 1;
     peer.violationCounts.set(type, count);
-    const minStrikes = 1;
+    const minStrikes = type === 'fire-rate' ? 1 : 1;
     if (count < minStrikes) return;
-    if (now - last < 2000) return;
+    if (now - last < 2500) return;
     peer.violationTimes.set(type, now);
-    const payload = { t:'anti-cheat-warning', id:peer.user.id, type, count };
-    let ownerPeer = this.members.get(this.ownerId);
-    if (!ownerPeer && this.ownerId !== null && this.ownerId !== undefined) {
-      for (const [k, m] of this.members.entries()) {
-        if (String(k) === String(this.ownerId) || String(m?.user?.id) === String(this.ownerId)) {
-          ownerPeer = m;
-          break;
-        }
-      }
-    }
-    if (ownerPeer && typeof ownerPeer.send === 'function') {
-      ownerPeer.send(payload);
-    } else {
-      console.warn('[CO2][AC] No owner peer found for warning:', { ownerId: this.ownerId, payload });
-    }
+    this.members.get(this.ownerId)?.send({
+      t:'anti-cheat-warning', id:peer.user.id, type, count
+    });
   }
 
   trackFireRate(peer, now) {
@@ -281,7 +269,7 @@ class Room {
     if (Math.hypot(position[0] - previous[0], position[2] - previous[2], verticalDelta) < 0.2) return;
     if (!peer.flight) peer.flight = {startedAt:now, startY:previous[1], peakY:position[1]};
     peer.flight.peakY = Math.max(peer.flight.peakY, position[1]);
-    if ((now - peer.flight.startedAt >= 3500 && peer.flight.peakY - peer.flight.startY >= 11) || (peer.flight.peakY - peer.flight.startY >= 18)) {
+    if (now - peer.flight.startedAt >= 4500 && peer.flight.peakY - peer.flight.startY >= 12) {
       this.reportViolation(peer, 'flying', now);
       peer.flight = null;
     }
@@ -322,29 +310,23 @@ class Room {
       if (peer.vehicle && vector(data.Position, 3, 10000) && data.Position[1] === -9999) {
         patch.Position = [0,-9999,0];
         peer.lastPositionAt = 0;
-            } else if (vector(data.Position, 3, 500)) {
-        const elapsed = Math.max(0, now - (peer.lastPositionAt || now));
+      } else if (vector(data.Position, 3, 500)) {
+        const elapsed = Math.max(0, now - peer.lastPositionAt);
         const delta = vars.Position && Math.hypot(...data.Position.map((v,i) => v - vars.Position[i]));
-        const ping = Number(vars.Ping) || 0;
-        const lagAllowance = Math.min(25, ping * 0.06);
-        const speedLimit = 6 + 0.08 * elapsed + lagAllowance;
-        const isLagSpike = elapsed > 1200 || ping > 180;
-        if (delta > speedLimit && !isLagSpike) {
-          peer._desyncDrops = (peer._desyncDrops || 0) + 1;
-          this.reportViolation(peer, 'speed', now);
-          if (peer._desyncDrops < 3) {
-            peer.lastPositionAt = now;
-          } else {
-            // Riallinea comunque la posizione per evitare che resti bloccato per gli altri
-            patch.Position = data.Position;
-            peer.lastPositionAt = now;
-            peer._desyncDrops = 0;
+        const speedLimit = 3.2 + 0.042 * elapsed;
+        if (elapsed > 0 && elapsed <= 5000 && delta > speedLimit) {
+          peer._speedStrikes = (peer._speedStrikes || 0) + 1;
+          if (peer._speedStrikes >= 2) {
+            this.reportViolation(peer, 'speed', now);
+            peer._speedStrikes = 0;
           }
-        } else {
+        } else if (elapsed > 2500) {
+          peer._speedStrikes = 0;
+        }
+        else if (!peer.lastPositionAt || !delta || delta <= speedLimit) {
           patch.Position = data.Position;
-          if (vars.Position && !isLagSpike) this.trackFlight(peer, vars.Position, data.Position, now);
+          if (vars.Position) this.trackFlight(peer, vars.Position, data.Position, now);
           peer.lastPositionAt = now;
-          peer._desyncDrops = 0;
         }
       }
       if (vector(data.Rotation, 2, 1.01)) patch.Rotation = data.Rotation;
@@ -358,7 +340,7 @@ class Room {
   }
 
   damage(peer, hit, now, self = false) {
-    const target = self ? peer : (this.members.get(hit.targetid) || [...this.members.values()].find(m => String(m?.user?.id) === String(hit.targetid)));
+    const target = self ? peer : this.members.get(hit.targetid);
     const from = peer.user.vars;
     if (from.Health <= 0 && peer.reviveAt && now < peer.reviveAt - 2000) {
       this.reportViolation(peer, 'godmode', now);
@@ -372,7 +354,8 @@ class Room {
       if (!Number.isInteger(hit.damage) || hit.damage <= 0) return;
       amount = hit.damage;
     } else {
-      if (!label(hit.weaponname) || !Object.hasOwn(rules, hit.weaponname) || !from.Position || !to.Position) return;
+      if (!label(hit.weaponname) || !Object.hasOwn(rules, hit.weaponname) || from.Health <= 100 ||
+          !from.Position || !to.Position) return;
       const rule = rules[hit.weaponname];
       const delayed = rule.type === 'rpg' || rule.type === 'grenade';
       if (!delayed && from.CurrentWeapon !== hit.weaponname) return;
@@ -398,7 +381,7 @@ class Room {
     if (this.map.mode !== TEAM && Health <= 100) Health = 0;
     if (Health) return this.change(target, {Health});
     if (self && target.lastHit && now - target.lastHit.at <= 55000 && to.Health <= 100) {
-      const attacker = this.members.get(target.lastHit.id) || [...this.members.values()].find(m => String(m?.user?.id) === String(target.lastHit.id));
+      const attacker = this.members.get(target.lastHit.id);
       if (attacker && attacker.user.vars.TeamName !== 'Spectator' && attacker.user.vars.TeamName !== to.TeamName) {
         return this.eliminate(target, attacker, target.lastHit.item, now);
       }

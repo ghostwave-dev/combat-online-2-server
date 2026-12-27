@@ -1417,12 +1417,12 @@ function createServer(options = {}) {
   wss.on('connection', socket => {
     const peer = arena.connect(packet => {
       if (socket.readyState !== WebSocket.OPEN) return;
-      if (socket.bufferedAmount > 2 * 1024 * 1024) { console.log('[WS BUF_TERM]', { uid: peer.user?.id, roomId: peer.room?.id, buf: socket.bufferedAmount }); return socket.terminate(); }
+      if (socket.bufferedAmount > 512 * 1024) return socket.terminate();
       socket.send(JSON.stringify(packet));
     });
     let count = 0, since = Date.now();
     socket.alive = true;
-    socket.on('pong', () => {socket.alive = true; socket._missedPongs = 0;});
+    socket.on('pong', () => {socket.alive = true;});
     socket.on('message', (buffer, binary) => {
       const now = Date.now();
       if (now - since >= 1000) { count = 0; since = now; }
@@ -1435,7 +1435,7 @@ function createServer(options = {}) {
       }
       arena.receive(peer, packet, now);
     });
-    socket.on('error', err => { console.log('[WS ERR]', { uid: peer.user?.id, roomId: peer.room?.id, msg: err?.message || '' }); if (socket.readyState === WebSocket.OPEN) socket.terminate(); });
+    socket.on('error', () => socket.terminate());
     socket.on('close', (code, reason) => {
       console.log('[WS CLOSE]', { uid: peer.user?.id, roomId: peer.room?.id, code, reason: reason?.toString?.() || '' });
       arena.disconnect(peer);
@@ -1448,17 +1448,8 @@ function createServer(options = {}) {
   const clock = setInterval(() => arena.tick(), 200);
   const pulse = setInterval(() => {
     for (const ws of wss.clients) {
-      if (!ws.alive) {
-        ws._missedPongs = (ws._missedPongs || 0) + 1;
-        if (ws._missedPongs >= 2) {
-          console.log('[WS PONG_TIMEOUT]');
-          ws.terminate();
-          continue;
-        }
-      } else {
-        ws._missedPongs = 0;
-      }
-      if (ws.readyState === WebSocket.OPEN) { ws.alive = false; ws.ping(); }
+      if (!ws.alive) ws.terminate();
+      else if (ws.readyState === WebSocket.OPEN) { ws.alive = false; ws.ping(); }
     }
   }, 25000);
   clock.unref();

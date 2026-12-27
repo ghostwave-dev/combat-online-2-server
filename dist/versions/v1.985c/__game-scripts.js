@@ -5295,20 +5295,36 @@ MainMenu.prototype.CheckEventButton = function (_argument430, _argument431) {
 };
 MainMenu.prototype.JoinRoomFromButton = function (_argument432, _argument433) { try { const _u = new URL(window.location.href); const _prevRole = _u.searchParams.get("role"); const _prevGroup = _u.searchParams.get("group") || ""; const _prevRoom = _u.searchParams.get("room") || ""; const _rid = (_argument432 && (_argument432._id || _argument432.id)) || ""; const _rcode = (_argument432 && (_argument432._code || _argument432.code)) || ""; const _rgroup = (_argument432 && (_argument432.group || _argument432._group || _argument432.groupId)) || ""; _u.searchParams.set("role", "guest"); if (_rid) { _u.searchParams.set("id", String(_rid)); _u.searchParams.set("room", String(_rid)); } if (_rcode) _u.searchParams.set("code", String(_rcode)); if (_rgroup) _u.searchParams.set("group", String(_rgroup)); const _nextGroup = _u.searchParams.get("group") || ""; const _nextRoom = _u.searchParams.get("room") || ""; const _needReload = (_prevRole === "host") || (window.location.href !== _u.toString() && (_nextGroup !== _prevGroup || _nextRoom !== _prevRoom || _prevRole !== "guest")); const _jKey = "__co2JoinRoom:" + _u.toString(); if (_needReload && !sessionStorage.getItem(_jKey)) { sessionStorage.setItem(_jKey, "1"); this.CloseStatus && this.CloseStatus(); window.location.replace(_u.toString()); return; } try { sessionStorage.removeItem(_jKey); } catch (_) {} } catch (_) {}
   const _pubRoom = _argument432 && _argument432._publicP2PRoom;
-  const _isLockedRoom = Boolean((_argument432 && _argument432.isPasswordProtected) || (_pubRoom && _pubRoom.locked));
+  const _isLockedRoom = Boolean((_argument432 && (_argument432.isPasswordProtected || _argument432.password || _argument432.roomPassword)) || (_pubRoom && (_pubRoom.locked || _pubRoom.password)));
+  const _expectedPass = (_pubRoom && typeof _pubRoom.password === "string" && _pubRoom.password) ? _pubRoom.password : ((_argument432 && typeof _argument432.password === "string" && _argument432.password) ? _argument432.password : "");
   if (_isLockedRoom && !window.__co2VerifiedRoomPass) {
-    const _entered = (typeof window.prompt === "function") ? window.prompt("ENTER ROOM PASSWORD:") : "";
-    if (_entered === null) {
-      this.CloseStatus && this.CloseStatus();
-      return;
+    this.CloseStatus && this.CloseStatus();
+    if (typeof document !== "undefined" && document.body) {
+      document.getElementById("__co2_pass_modal")?.remove();
+      const _self = this;
+      const _wrap = document.createElement("div");
+      _wrap.id = "__co2_pass_modal";
+      _wrap.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);font-family:sans-serif;";
+      _wrap.innerHTML = '<div style="width:min(360px,90vw);background:#161922;color:#f3f4f6;border:1px solid #2d3343;border-radius:10px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.5);"><div style="font-weight:700;font-size:15px;margin-bottom:10px;">ROOM PASSWORD</div><input id="__co2_pass_input" type="password" autocomplete="off" placeholder="Enter password..." style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:7px;border:1px solid #3c4459;background:#0d0f15;color:#fff;font-size:14px;outline:none;" /><div id="__co2_pass_err" style="color:#f87171;font-size:12px;min-height:18px;margin-top:6px;"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;"><button id="__co2_pass_cancel" type="button" style="padding:8px 14px;border-radius:7px;border:1px solid #3c4459;background:transparent;color:#d1d5db;cursor:pointer;">Cancel</button><button id="__co2_pass_ok" type="button" style="padding:8px 16px;border-radius:7px;border:0;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Join</button></div></div>';
+      document.body.appendChild(_wrap);
+      const _inp = _wrap.querySelector("#__co2_pass_input");
+      const _err = _wrap.querySelector("#__co2_pass_err");
+      const _close = () => _wrap.remove();
+      const _submit = () => {
+        const _val = String(_inp.value || "").trim();
+        if (!_val) { _err.textContent = "Please enter a password."; _inp.focus(); return; }
+        if (_expectedPass && _val !== _expectedPass) { _err.textContent = "Password sbagliata."; _inp.focus(); return; }
+        window.__co2VerifiedRoomPass = _val;
+        window.__co2RoomPassword = _val;
+        _close();
+        _self.JoinRoomFromButton(_argument432, _argument433);
+      };
+      _wrap.querySelector("#__co2_pass_cancel").onclick = _close;
+      _wrap.querySelector("#__co2_pass_ok").onclick = _submit;
+      _inp.onkeydown = (e) => { if (e.key === "Enter") _submit(); if (e.key === "Escape") _close(); };
+      _inp.focus();
     }
-    const _trimmed = String(_entered || "").trim();
-    if (!_trimmed) {
-      this.popup && this.popup.OpenPopup && this.popup.OpenPopup("ERROR", "WRONG PASSWORD");
-      this.CloseStatus && this.CloseStatus();
-      return;
-    }
-    window.__co2VerifiedRoomPass = _trimmed;
+    return;
   }
   if (this.JoinRoomCurrentPassword = _argument433[1], this.JoinRoomCurrentPassword) return this.JoinRoomCallback = null, this.JoinRoomCallback = function () {
     this.CloseStatus && this.CloseStatus();
@@ -48812,7 +48828,6 @@ window.COMMUNITY_ORIGIN = "";
         const game = this.listeners.get(E.ROOM_JOIN)?.context;
         game?.AddChatMessage('[color="#ffda08"]ANTI-CHEAT:[/color] ' +
           (player?.name || 'Player') + ' may be using ' + (labels[packet.type] || packet.type) + '.');
-        console.warn('[CO2][AC-WARN]', packet);
         return;
       }
       if (packet.t === 'removed') {
