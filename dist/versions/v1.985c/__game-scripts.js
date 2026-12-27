@@ -48610,6 +48610,7 @@ window.COMMUNITY_ORIGIN = "";
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       const useP2P = Boolean(window.__co2ForceP2P && window.communityP2PConnect && window.PeerSocket);
       const socket = this.socket = useP2P ? new window.PeerSocket() : new WebSocket(url);
+      if (!useP2P && typeof window.__co2EnsureMpTicket === 'function') { window.__co2EnsureMpTicket(); }
       if (!useP2P && !window.__co2MpTicketRequested) {
         window.__co2MpTicketRequested = true;
         (async () => {
@@ -48848,7 +48849,40 @@ window.COMMUNITY_ORIGIN = "";
     }
   }
 
-  window.SFS2X = {
+  
+window.__co2EnsureMpTicket = async function () {
+  if (typeof window === "undefined") return "";
+  if (window.__co2MpTicket) return window.__co2MpTicket;
+  if (window.__co2MpTicketPromise) return window.__co2MpTicketPromise;
+  window.__co2MpTicketPromise = (async () => {
+    try {
+      let token = "";
+      try {
+        const raw = localStorage.getItem("co2_auth_session_v1");
+        const parsed = raw ? JSON.parse(raw) : null;
+        token = (parsed && (parsed.token || parsed.sessionToken || "")) || "";
+      } catch (_) {}
+      const base = window.COMMUNITY_ORIGIN || location.origin;
+      const resp = await fetch(new URL("/api/auth/mp-ticket", base), {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(token ? { token } : {})
+      });
+      const data = await resp.json().catch(() => null);
+      if (data && data.ok && data.ticket) {
+        window.__co2MpTicket = data.ticket;
+        return data.ticket;
+      }
+    } catch (_) {}
+    return "";
+  })().finally(() => {
+    window.__co2MpTicketPromise = null;
+  });
+  return window.__co2MpTicketPromise;
+};
+
+window.SFS2X = {
     ...native, SmartFox: Connection,
     LoginRequest: class { constructor(account) { this.t = 'hello'; this.name = readName(account); const t = (typeof window !== 'undefined' && (window.__co2MpTicket || (account && account.authTicket))) || ''; if (t) this.authTicket = t; } },
     LogoutRequest: class { constructor() { this.t = 'logout'; } },
