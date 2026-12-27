@@ -49176,8 +49176,11 @@ window.SFS2X = {
       const author = parts[6] || 'Community';
       const players = Number(r && r.count || 0);
       const capacity = Number(r && r.capacity || 12);
+      const apiId = Number(r && r.id || 0);
       return {
-        roomId: code,
+        apiId,
+        roomCode: code,
+        roomId: apiId || code,
         name: mapName,
         hostName: author,
         mode,
@@ -49207,10 +49210,11 @@ window.SFS2X = {
         const title = ((isLocked ? '🔒 ' : '') + room.hostName + ' · ' + room.name).slice(0, 40);
         const name = [title, isLocked ? '1' : '', room.mode, room.preview, room.roomId, room.mapId, room.hostName,
           'false', 'true', 'false', 'false'].join('|');
+        const resolvedId = Number(room._fromApiRooms && room.apiId ? room.apiId : room.roomId);
         return {
-          id: Number(room.roomId), _id: Number(room.roomId), _name: name, name, _isGame: true, isGame: true,
+          id: resolvedId, _id: resolvedId, _name: name, name, _isGame: true, isGame: true,
           _userCount: room.players, userCount: room.players, _maxUsers: room.capacity, maxUsers: room.capacity,
-          isPasswordProtected: isLocked, ip: 'nostr', servercountry: 'EU',
+          isPasswordProtected: isLocked, ip: room._fromApiRooms ? 'community' : 'nostr', servercountry: 'EU',
           _publicP2PRoom: {...room, locked: isLocked, owned: room.signalPubkey === window.p2pHostSignalPubkey}
         };
       });
