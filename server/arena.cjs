@@ -421,7 +421,7 @@ class Room {
         if (!fx) return;
         const update = {t, id: peer.user.id, data: fx};
         if (packet.to) {
-          const recipient = this.members.get(packet.to);
+          const recipient = this.members.get(packet.to) || [...this.members.values()].find(m => String(m?.user?.id) === String(packet.to));
           if (recipient && recipient !== peer) recipient.send(update);
         } else this.broadcast(update, peer);
         break;

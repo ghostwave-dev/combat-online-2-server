@@ -1426,7 +1426,7 @@ function createServer(options = {}) {
     socket.on('message', (buffer, binary) => {
       const now = Date.now();
       if (now - since >= 1000) { count = 0; since = now; }
-      if (++count > 120 || binary) return socket.close(1008, 'Message limit');
+      if (++count > 240 || binary) { console.log('[WS RATE_LIMIT]', { uid: peer.user?.id, roomId: peer.room?.id, count, binary }); return socket.close(1008, 'Message limit'); }
       let packet;
       try { packet = JSON.parse(buffer.toString()); }
       catch { return socket.close(1007, 'Invalid JSON'); }
