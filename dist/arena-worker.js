@@ -614,13 +614,9 @@ class Arena {
       };
       void (async () => {
         let vName = 'Player';
-        let vKind = 'account';
         if (typeof packet.authTicket === 'string' && packet.authTicket) {
           const verified = await __co2VerifyWorkerTicket(packet.authTicket, now);
-          if (verified && verified.ok && verified.username) {
-            vName = verified.username;
-            if (verified.kind === 'guest') vKind = 'guest';
-          }
+          if (verified && verified.ok && verified.username) vName = verified.username;
         } else if (typeof packet.name === 'string' && packet.name.trim()) {
           vName = packet.name.trim();
         }
@@ -628,19 +624,16 @@ class Arena {
         if (!/^[\p{L}\d_-]{2,16}$/u.test(vName)) {
           return rejectAuth('Invalid account identity');
         }
-        const stalePeers = [...selfArena.peers].filter(
-          other => other !== peer && other.user?.name?.toLowerCase() === vName.toLowerCase()
-        );
-        for (const stale of stalePeers) {
-          try { stale.send({t: 'auth_error', reason: 'session_replaced'}); } catch (_) {}
-          selfArena.disconnect(stale);
+        const taken = [...selfArena.peers].some(other => other.user?.name?.toLowerCase() === vName.toLowerCase());
+        if (taken) {
+          return rejectAuth('Account already connected');
         }
         if (peer.allowClientIdentity && typeof packet.banIdentity === 'string' &&
             /^[a-f0-9]{32}$/i.test(packet.banIdentity)) {
           peer.identities.add('room-client:' + packet.banIdentity.toLowerCase());
         }
         const id = selfArena.nextId++;
-        peer.user = {id, name: vName, authenticated: vKind !== 'guest', kind: vKind, vars: {}};
+        peer.user = {id, name: vName, authenticated: true, kind: 'account', vars: {}};
         peer.send({t: 'welcome', user: peer.user, rooms: selfArena.list()});
       })();
       return;
