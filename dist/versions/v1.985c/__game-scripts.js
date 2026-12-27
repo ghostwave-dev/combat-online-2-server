@@ -5304,7 +5304,7 @@ MainMenu.prototype.JoinRoomFromButton = function (_argument432, _argument433) { 
       const _self = this;
       const _wrap = document.createElement("div");
       _wrap.id = "__co2_pass_modal";
-      _wrap.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);font-family:sans-serif;";
+      _wrap.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);font-family:sans-serif;";
       _wrap.innerHTML = '<div style="width:min(360px,90vw);background:#161922;color:#f3f4f6;border:1px solid #2d3343;border-radius:10px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.5);"><div style="font-weight:700;font-size:15px;margin-bottom:10px;">ROOM PASSWORD</div><input id="__co2_pass_input" type="password" autocomplete="off" placeholder="Enter password..." style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:7px;border:1px solid #3c4459;background:#0d0f15;color:#fff;font-size:14px;outline:none;" /><div id="__co2_pass_err" style="color:#f87171;font-size:12px;min-height:18px;margin-top:6px;"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;"><button id="__co2_pass_cancel" type="button" style="padding:8px 14px;border-radius:7px;border:1px solid #3c4459;background:transparent;color:#d1d5db;cursor:pointer;">Cancel</button><button id="__co2_pass_ok" type="button" style="padding:8px 16px;border-radius:7px;border:0;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Join</button></div></div>';
       document.body.appendChild(_wrap);
       const _inp = _wrap.querySelector("#__co2_pass_input");
@@ -48828,6 +48828,7 @@ window.COMMUNITY_ORIGIN = "";
         const game = this.listeners.get(E.ROOM_JOIN)?.context;
         game?.AddChatMessage('[color="#ffda08"]ANTI-CHEAT:[/color] ' +
           (player?.name || 'Player') + ' may be using ' + (labels[packet.type] || packet.type) + '.');
+        console.warn('[CO2][AC-WARN]', packet);
         return;
       }
       if (packet.t === 'removed') {

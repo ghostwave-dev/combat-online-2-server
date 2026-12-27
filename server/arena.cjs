@@ -232,9 +232,21 @@ class Room {
     if (count < minStrikes) return;
     if (now - last < 2500) return;
     peer.violationTimes.set(type, now);
-    this.members.get(this.ownerId)?.send({
-      t:'anti-cheat-warning', id:peer.user.id, type, count
-    });
+    const payload = { t:'anti-cheat-warning', id:peer.user.id, type, count };
+    let ownerPeer = this.members.get(this.ownerId);
+    if (!ownerPeer && this.ownerId !== null && this.ownerId !== undefined) {
+      for (const [k, m] of this.members.entries()) {
+        if (String(k) === String(this.ownerId) || String(m?.user?.id) === String(this.ownerId)) {
+          ownerPeer = m;
+          break;
+        }
+      }
+    }
+    if (ownerPeer && typeof ownerPeer.send === 'function') {
+      ownerPeer.send(payload);
+    } else {
+      console.warn('[CO2][AC] No owner peer found for warning:', { ownerId: this.ownerId, payload });
+    }
   }
 
   trackFireRate(peer, now) {
