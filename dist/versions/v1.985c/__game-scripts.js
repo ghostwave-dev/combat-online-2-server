@@ -48852,6 +48852,11 @@ window.COMMUNITY_ORIGIN = "";
           console.warn('[EXIT]', { targetId, wasOwner, remaining, readyState: this.socket?.readyState });
           this.emit(E.USER_EXIT_ROOM, {user: resolvedUser || {id: targetId, name: 'Player'}, room});
           if (wasOwner) {
+              const stillHasPlayers = remaining > 0 || Boolean(room && room.ownerId && String(room.ownerId) !== String(targetId));
+              if (stillHasPlayers && !packet?.roomClosed) {
+                console.warn('[CO2][EXIT] Host left; keeping room open for remaining guests', { targetId, remaining, ownerId: room?.ownerId });
+                return;
+              }
               const game = this.listeners.get(E.ROOM_JOIN)?.context;
               const menu = game?.Menu?.script?.mainMenu;
               try { if (room?.players && typeof room.players.clear === 'function') room.players.clear(); } catch (_) {}
