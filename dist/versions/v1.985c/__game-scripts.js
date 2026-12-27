@@ -48618,12 +48618,12 @@ window.COMMUNITY_ORIGIN = "";
             const raw = localStorage.getItem("co2_auth_session_v1");
             const parsed = raw ? JSON.parse(raw) : null;
             const token = parsed && (parsed.token || parsed.sessionToken || "");
-            if (!token) return;
+            if (!token && !(window && window.__co2AllowGuestTicket !== false)) return;
             const base = window.COMMUNITY_ORIGIN || location.origin;
             const resp = await fetch(new URL("/api/auth/mp-ticket", base), {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ token })
+              body: JSON.stringify(token ? { token } : { guest: true })
             });
             const data = await resp.json().catch(() => null);
             if (data && data.ok && data.ticket) window.__co2MpTicket = data.ticket;
