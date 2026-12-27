@@ -322,23 +322,29 @@ class Room {
       if (peer.vehicle && vector(data.Position, 3, 10000) && data.Position[1] === -9999) {
         patch.Position = [0,-9999,0];
         peer.lastPositionAt = 0;
-      } else if (vector(data.Position, 3, 500)) {
-        const elapsed = Math.max(0, now - peer.lastPositionAt);
+            } else if (vector(data.Position, 3, 500)) {
+        const elapsed = Math.max(0, now - (peer.lastPositionAt || now));
         const delta = vars.Position && Math.hypot(...data.Position.map((v,i) => v - vars.Position[i]));
-        const speedLimit = 2.8 + 0.038 * Math.max(elapsed, 50);
-        if (elapsed > 0 && elapsed <= 5000 && delta > speedLimit) {
-          peer._speedStrikes = (peer._speedStrikes || 0) + 1;
-          if (peer._speedStrikes >= 1) {
-            this.reportViolation(peer, 'speed', now);
-            peer._speedStrikes = 0;
+        const ping = Number(vars.Ping) || 0;
+        const lagAllowance = Math.min(25, ping * 0.06);
+        const speedLimit = 6 + 0.08 * elapsed + lagAllowance;
+        const isLagSpike = elapsed > 1200 || ping > 180;
+        if (delta > speedLimit && !isLagSpike) {
+          peer._desyncDrops = (peer._desyncDrops || 0) + 1;
+          this.reportViolation(peer, 'speed', now);
+          if (peer._desyncDrops < 3) {
+            peer.lastPositionAt = now;
+          } else {
+            // Riallinea comunque la posizione per evitare che resti bloccato per gli altri
+            patch.Position = data.Position;
+            peer.lastPositionAt = now;
+            peer._desyncDrops = 0;
           }
-        } else if (elapsed > 2500) {
-          peer._speedStrikes = 0;
-        }
-        else if (!peer.lastPositionAt || !delta || delta <= speedLimit) {
+        } else {
           patch.Position = data.Position;
-          if (vars.Position) this.trackFlight(peer, vars.Position, data.Position, now);
+          if (vars.Position && !isLagSpike) this.trackFlight(peer, vars.Position, data.Position, now);
           peer.lastPositionAt = now;
+          peer._desyncDrops = 0;
         }
       }
       if (vector(data.Rotation, 2, 1.01)) patch.Rotation = data.Rotation;
