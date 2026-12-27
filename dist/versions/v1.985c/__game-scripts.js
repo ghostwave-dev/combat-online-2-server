@@ -50354,7 +50354,7 @@ const bindP2P = (m) => {
       m.communityP2PJoinTimer = null;
       try { m.CloseStatus && m.CloseStatus(); } catch (_) {}
       if (m.SmartFoxServer && typeof m.SmartFoxServer.TryJoinRoom === "function") {
-        if (window._communityConnection && typeof window._communityConnection.send === "function") { if (!window._communityConnection.mySelf) { window._communityConnection.send({ t: "hello", name: (m.Account && m.Account.username) || "Guest" }); } window._communityConnection.send({ t: "join", id: numId }); } else if (m.SmartFoxServer && typeof m.SmartFoxServer.TryJoinRoom === "function") { m.SmartFoxServer.TryJoinRoom({ _id: numId, id: numId, ip: "community", isPasswordProtected: false }); }
+        if (window._communityConnection && typeof window._communityConnection.send === "function") { if (!window._communityConnection.mySelf) { const t = window.__co2MpTicket || ""; if (!t) return; window._communityConnection.send({ t: "hello", authTicket: t }); } window._communityConnection.send({ t: "join", id: numId }); } else if (m.SmartFoxServer && typeof m.SmartFoxServer.TryJoinRoom === "function") { m.SmartFoxServer.TryJoinRoom({ _id: numId, id: numId, ip: "community", isPasswordProtected: false }); }
       }
     };
     m.communityP2PJoinTimer = setTimeout(tick, 0);
