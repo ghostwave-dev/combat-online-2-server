@@ -224,13 +224,13 @@ class Room {
   reportViolation(peer, type, now) {
     if (!this.antiCheatEnabled) return;
     const last = peer.violationTimes.get(type) || 0;
-    const windowMs = type === 'fire-rate' ? 15000 : 20000;
+    const windowMs = type === 'fire-rate' ? 12000 : 16000;
     const prevCount = (now - last <= windowMs) ? (peer.violationCounts.get(type) || 0) : 0;
     const count = prevCount + 1;
     peer.violationCounts.set(type, count);
-    const minStrikes = type === 'fire-rate' ? 3 : 2;
+    const minStrikes = type === 'fire-rate' ? 2 : 2;
     if (count < minStrikes) return;
-    if (now - last < 8000) return;
+    if (now - last < 6000) return;
     peer.violationTimes.set(type, now);
     this.members.get(this.ownerId)?.send({
       t:'anti-cheat-warning', id:peer.user.id, type, count
@@ -241,12 +241,12 @@ class Room {
     const weapon = peer.user.vars.CurrentWeapon;
     const rule = rules[weapon];
     if (!rule || !Number.isFinite(rule.interval) || rule.interval <= 0) return true;
-    const minimumInterval = Math.max(15, Math.floor(rule.interval * 0.35));
+    const minimumInterval = Math.max(28, Math.floor(rule.interval * 0.60));
     const previousShot = peer.fireTimes.get(weapon);
     peer.fireTimes.set(weapon, now);
     if (previousShot !== undefined && now - previousShot < minimumInterval) {
       peer._burstHits = (peer._burstHits || 0) + 1;
-      if (peer._burstHits >= 3) {
+      if (peer._burstHits >= 2) {
         this.reportViolation(peer, 'fire-rate', now);
         peer._burstHits = 0;
       }
@@ -269,7 +269,7 @@ class Room {
     if (Math.hypot(position[0] - previous[0], position[2] - previous[2], verticalDelta) < 0.2) return;
     if (!peer.flight) peer.flight = {startedAt:now, startY:previous[1], peakY:position[1]};
     peer.flight.peakY = Math.max(peer.flight.peakY, position[1]);
-    if (now - peer.flight.startedAt >= 9000 && peer.flight.peakY - peer.flight.startY >= 26) {
+    if (now - peer.flight.startedAt >= 7500 && peer.flight.peakY - peer.flight.startY >= 21) {
       this.reportViolation(peer, 'flying', now);
       peer.flight = null;
     }
@@ -313,8 +313,8 @@ class Room {
       } else if (vector(data.Position, 3, 500)) {
         const elapsed = Math.max(0, now - peer.lastPositionAt);
         const delta = vars.Position && Math.hypot(...data.Position.map((v,i) => v - vars.Position[i]));
-        const speedLimit = 8 + 0.08 * elapsed;
-        if (elapsed > 0 && elapsed <= 2500 && delta > speedLimit) {
+        const speedLimit = 5.5 + 0.062 * elapsed;
+        if (elapsed > 0 && elapsed <= 3000 && delta > speedLimit) {
           peer._speedStrikes = (peer._speedStrikes || 0) + 1;
           if (peer._speedStrikes >= 2) {
             this.reportViolation(peer, 'speed', now);
