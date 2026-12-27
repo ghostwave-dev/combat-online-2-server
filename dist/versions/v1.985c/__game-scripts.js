@@ -21863,9 +21863,21 @@ SmartFoxServer.prototype.onConnection = function (_argument2005) {
   this.Disconnect(false);
 };
 SmartFoxServer.prototype.onConnectionLost = function (_argument2006) {
-  console.log("Disconnection occurred; reason is: " + _argument2006.reason);
-  true === this.GameRoot.enabled && ("ban" === _argument2006.reason || "kick" === _argument2006.reason ? this.Menu.script.popup.OpenPopup("ERROR", "YOU'VE BEEN KICKED FROM THE ROOM.") : this.Menu.script.popup.OpenPopup("ERROR", "CONNECTION TO SERVER LOST."));
-  "kick" !== _argument2006.reason && "ban" !== _argument2006.reason || (this.CurrentRoomInfoBanned = this.CurrentRoomInfo, this.Account.LoadGuestInfo());
+  const reason = _argument2006 && _argument2006.reason;
+  console.log("Disconnection occurred; reason is: " + reason);
+  if (reason === "kick" || reason === "ban") {
+    true === this.GameRoot.enabled && this.Menu.script.popup.OpenPopup("ERROR", "YOU'VE BEEN KICKED FROM THE ROOM.");
+    this.CurrentRoomInfoBanned = this.CurrentRoomInfo;
+    this.Account.LoadGuestInfo();
+    this.Disconnect(false);
+    return;
+  }
+  const hasCommunityConn = Boolean(window._communityConnection && !window._communityConnection.closed);
+  if (hasCommunityConn && this.GameRoot && this.GameRoot.enabled) {
+    console.warn("[CO2][HOST_MIGRATION] Suppressing guest teardown on non-kick CONNECTION_LOST:", reason);
+    return;
+  }
+  true === this.GameRoot.enabled && this.Menu.script.popup.OpenPopup("ERROR", "CONNECTION TO SERVER LOST.");
   this.Disconnect(false);
 };
 SmartFoxServer.prototype.ClearSpammers = function () {
@@ -48770,9 +48782,9 @@ window.COMMUNITY_ORIGIN = "";
             {
             const now = performance.now();
             window.__co2SmoothPing = (typeof window.__co2SmoothPing === 'number')
-              ? (window.__co2SmoothPing * 0.65 + pingVal * 0.35)
+              ? (window.__co2SmoothPing * 0.8 + pingVal * 0.2)
               : pingVal;
-            if (!window.__co2LastPingUiAt || (now - window.__co2LastPingUiAt) >= 2500) {
+            if (!window.__co2LastPingUiAt || (now - window.__co2LastPingUiAt) >= 4500) {
               window.__co2LastPingUiAt = now;
               pingCell.element.text = String(Math.round(window.__co2SmoothPing));
             }
