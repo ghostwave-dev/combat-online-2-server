@@ -48606,6 +48606,7 @@ window.COMMUNITY_ORIGIN = "";
     connect() {
       this.closed = false;
         window._communityConnection = this;
+        try { if (this.socket && this.socket.readyState >= 2) { window.__co2MpTicket = null; window.__co2MpTicketRequested = false; } } catch (_) {}
       const url = new URL('/play', window.COMMUNITY_ORIGIN || location.origin);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       const useP2P = Boolean(window.__co2ForceP2P && window.communityP2PConnect && window.PeerSocket);
@@ -48640,6 +48641,7 @@ window.COMMUNITY_ORIGIN = "";
         if (!this.closed) this.receive(JSON.parse(event.data));
       };
       socket.onclose = () => {
+        try { window.__co2MpTicket = null; window.__co2MpTicketRequested = false; window.__co2MpTicketPromise = null; } catch (_) {}
         clearInterval(this.monitor);
         if (this.closed) return;
         const connected = this.isConnected;
@@ -48884,7 +48886,7 @@ window.__co2EnsureMpTicket = async function () {
 
 window.SFS2X = {
     ...native, SmartFox: Connection,
-    LoginRequest: class { constructor(account) { this.t = 'hello'; this.name = readName(account); const t = (typeof window !== 'undefined' && (window.__co2MpTicket || (account && account.authTicket))) || ''; if (t) this.authTicket = t; } },
+    LoginRequest: class { constructor(account) { this.t = 'hello'; this.name = readName(account); const t = (typeof window !== 'undefined' && (window.__co2MpTicket || (account && account.authTicket))) || ''; if (t) { this.authTicket = t; try { if (window.__co2MpTicket === t) { window.__co2MpTicket = null; window.__co2MpTicketRequested = false; } } catch (_) {} } } },
     LogoutRequest: class { constructor() { this.t = 'logout'; } },
     JoinRoomRequest: class {
       constructor(room, pass) { this.t = 'join'; this.id = room.id; this.pass = pass || ''; }
