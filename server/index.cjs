@@ -1218,41 +1218,8 @@ if (pathname.startsWith('/content/_PHP/')) {
     }
     return api(arena, req.method, pathname.slice('/content/_PHP/'.length), fields, res);
   }
-  if (pathname === '/api/auth/mp-ticket' && (method === 'POST' || method === 'OPTIONS')) {
-    if (method === 'OPTIONS') return respond(res, 204, '');
-    return (async () => {
-      try {
-        const rawBody = await readBody(req, 16384);
-        let parsed = {};
-        try { parsed = JSON.parse(rawBody || '{}'); } catch (_) {}
-        let token = typeof parsed.token === 'string' ? parsed.token.trim() : '';
-        if (!token && req.headers && req.headers.cookie) {
-          const m = String(req.headers.cookie).match(/(?:^|;\s*)co2_auth_session=([^;]+)/);
-          if (m) {
-            try {
-              const c = JSON.parse(decodeURIComponent(m[1]));
-              if (c && typeof c.token === 'string') token = c.token.trim();
-            } catch (_) {}
-          }
-        }
-        if (!token) return respond(res, 401, JSON.stringify({ ok: false, error: 'missing_token' }), json);
-        const store = await loadAuthStore();
-        const sess = store.sessions && store.sessions[token];
-        const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-        const age = sess ? (Date.now() - Number(sess.updatedAt || 0)) : Infinity;
-        const sessUser = sess ? String(sess.username || '').trim() : '';
-        if (!sess || !sessUser || age > SESSION_TTL_MS) {
-          return respond(res, 401, JSON.stringify({ ok: false, error: 'invalid_session' }), json);
-        }
-        const ticket = issueMpTicket({ username: sessUser, kind: 'account', scope: typeof parsed.scope === 'string' ? parsed.scope : 'mp', ttlSec: 60 });
-        return respond(res, 200, JSON.stringify({ ok: true, username: sessUser, kind: 'account', ticket, expiresInSec: 60 }), json);
-      } catch (err) {
-        console.error('mp-ticket error:', err && err.message ? err.message : err);
-        return respond(res, 500, JSON.stringify({ ok: false, error: 'ticket_error' }), json);
-      }
-    })();
-  }
-  if (req.method !== 'GET' && req.method !== 'HEAD') return respond(res, 405, '');
+  if (pathname === '/api/auth/mp-ticket' && req.method === 'OPTIONS') return respond(res, 204, '');
+  if (pathname !== '/api/auth/mp-ticket' && req.method !== 'GET' && req.method !== 'HEAD') return respond(res, 405, '');
   if (pathname === '/api/countries') {
     const map = buildCountryMapFromRankingCache();
     const urlObj = new URL(req.url, 'http://127.0.0.1');
