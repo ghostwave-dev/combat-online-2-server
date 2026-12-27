@@ -585,16 +585,22 @@ class Arena {
       if (!/^[\p{L}\d_-]{2,16}$/u.test(vName)) {
         return authErr('Invalid account identity');
       }
-      const taken = [...this.peers].some(other => other.user?.name?.toLowerCase() === vName.toLowerCase());
-      if (taken) {
-        return authErr('Account already connected');
+      const stalePeers = [...this.peers].filter(
+        other => other !== peer && other.user?.name?.toLowerCase() === vName.toLowerCase()
+      );
+      for (const stale of stalePeers) {
+        try { stale.send({t: 'auth_error', reason: 'session_replaced'}); } catch (_) {}
+        this.disconnect(stale);
       }
       if (peer.allowClientIdentity && typeof packet.banIdentity === 'string' &&
           /^[a-f0-9]{32}$/i.test(packet.banIdentity)) {
         peer.identities.add('room-client:' + packet.banIdentity.toLowerCase());
       }
       const id = this.nextId++;
-      peer.user = {id, name: vName, authenticated: true, kind: 'account', vars: {}};
+      const kind = (typeof this.verifyMpTicket === 'function' && packet.authTicket)
+        ? (this.verifyMpTicket.lastKind || 'account')
+        : 'account';
+      peer.user = {id, name: vName, authenticated: kind !== 'guest', kind, vars: {}};
       return peer.send({t: 'welcome', user: peer.user, rooms: this.list()});
     }
     if (peer.room) return peer.room.message(peer, packet, now);
