@@ -5295,7 +5295,7 @@ MainMenu.prototype.CheckEventButton = function (_argument430, _argument431) {
 };
 MainMenu.prototype.JoinRoomFromButton = function (_argument432, _argument433) { try { const _u = new URL(window.location.href); const _prevRole = _u.searchParams.get("role"); const _prevGroup = _u.searchParams.get("group") || ""; const _prevRoom = _u.searchParams.get("room") || ""; const _rid = (_argument432 && (_argument432._id || _argument432.id)) || ""; const _rcode = (_argument432 && (_argument432._code || _argument432.code)) || ""; const _rgroup = (_argument432 && (_argument432.group || _argument432._group || _argument432.groupId)) || ""; _u.searchParams.set("role", "guest"); if (_rid) { _u.searchParams.set("id", String(_rid)); _u.searchParams.set("room", String(_rid)); } if (_rcode) _u.searchParams.set("code", String(_rcode)); if (_rgroup) _u.searchParams.set("group", String(_rgroup)); const _nextGroup = _u.searchParams.get("group") || ""; const _nextRoom = _u.searchParams.get("room") || ""; const _needReload = (_prevRole === "host") || (window.location.href !== _u.toString() && (_nextGroup !== _prevGroup || _nextRoom !== _prevRoom || _prevRole !== "guest")); const _jKey = "__co2JoinRoom:" + _u.toString(); if (_needReload && !sessionStorage.getItem(_jKey)) { sessionStorage.setItem(_jKey, "1"); this.CloseStatus && this.CloseStatus(); window.location.replace(_u.toString()); return; } try { sessionStorage.removeItem(_jKey); } catch (_) {} } catch (_) {}
   const _pubRoom = _argument432 && _argument432._publicP2PRoom;
-  const _isLockedRoom = Boolean((_argument432 && _argument432.isPasswordProtected) || (_pubRoom && _pubRoom.locked));
+  const _isLockedRoom = Boolean((_argument432 && (_argument432.isPasswordProtected || _argument432.password || _argument432.roomPassword)) || (_pubRoom && (_pubRoom.locked || _pubRoom.password)));
   const _expectedPass = (_pubRoom && typeof _pubRoom.password === "string" && _pubRoom.password) ? _pubRoom.password : ((_argument432 && typeof _argument432.password === "string" && _argument432.password) ? _argument432.password : "");
   if (_isLockedRoom && !window.__co2VerifiedRoomPass) {
     this.CloseStatus && this.CloseStatus();
@@ -5313,7 +5313,7 @@ MainMenu.prototype.JoinRoomFromButton = function (_argument432, _argument433) { 
       const _submit = () => {
         const _val = String(_inp.value || "").trim();
         if (!_val) { _err.textContent = "Please enter a password."; _inp.focus(); return; }
-        if (_expectedPass && _val !== _expectedPass) { _err.textContent = "Wrong password."; _inp.focus(); return; }
+        if (_expectedPass && _val !== _expectedPass) { _err.textContent = "Password sbagliata."; _inp.focus(); return; }
         window.__co2VerifiedRoomPass = _val;
         window.__co2RoomPassword = _val;
         _close();
@@ -23925,7 +23925,7 @@ SmartFoxServer.prototype.Disconnect = function (_argument2228, _argument2229) {
         window._communityConnection.disconnect();
       }
       window._communityConnection = null;
-      if (typeof window.resetP2PJoinState === "function") window.resetP2PJoinState();
+      if (typeof window.resetP2PJoinState === "function") window.resetP2PJoinState(); window.__co2VerifiedRoomPass = null; window.__co2RoomPassword = "";
     } catch (_) {}
     this.socket = null;
     true === _argument2228 ? this.sfs && ("Guest" === this.Account.username && false === this.Account.isLogged ? (this.sfs.disconnect(), this.sfs = null) : this.sfs.send(new SFS2X.LogoutRequest())) : (this.sfs && this.sfs.disconnect(), this.sfs = null);
