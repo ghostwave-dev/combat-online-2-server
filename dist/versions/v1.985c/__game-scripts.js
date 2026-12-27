@@ -49352,6 +49352,46 @@ window.SFS2X = {
       this.Popup.OpenPopup('YOUR ROOM', 'You created this room and cannot join it.');
       return;
     }
+    if (room._publicP2PRoom._fromApiRooms) {
+      const apiRoomId = Number(room._publicP2PRoom.apiId || room.id || room._id || 0);
+      if (!apiRoomId) {
+        this.Popup.OpenPopup('ROOM UNAVAILABLE', 'Invalid room id.');
+        return;
+      }
+      const startApiJoin = () => {
+        try {
+          if (typeof this._p2pJoinRoom === 'function') {
+            this._p2pJoinRoom(apiRoomId);
+            return;
+          }
+          if (window._communityConnection && typeof window._communityConnection.send === 'function') {
+            if (window._communityConnection.closed) {
+              window._communityConnection.closed = false;
+              window._communityConnection.connect && window._communityConnection.connect();
+            }
+            const t = window.__co2MpTicket || '';
+            if (!window._communityConnection.mySelf && t) {
+              window._communityConnection.send({ t: 'hello', authTicket: t });
+            }
+            window._communityConnection.send({ t: 'join', id: apiRoomId });
+            return;
+          }
+          if (this.SmartFoxServer && typeof this.SmartFoxServer.TryJoinRoom === 'function') {
+            this.SmartFoxServer.TryJoinRoom({ _id: apiRoomId, id: apiRoomId, ip: 'community', isPasswordProtected: Boolean(room.isPasswordProtected) });
+            return;
+          }
+        } catch (err) {
+          console.warn('[CO2][API_ROOM_JOIN] fallback to default join:', err);
+        }
+        return joinRoomFromButton.call(this, room, fields);
+      };
+      if (!window.__co2MpTicket && typeof window.__co2EnsureMpTicket === 'function') {
+        Promise.resolve(window.__co2EnsureMpTicket()).finally(startApiJoin);
+      } else {
+        startApiJoin();
+      }
+      return;
+    }
     if (typeof window.joinPublicP2PRoom !== 'function') {
       this.Popup.OpenPopup('ROOM UNAVAILABLE', 'Reload the game to restore public room connections.');
       return;
