@@ -1245,8 +1245,8 @@ if (pathname.startsWith('/content/_PHP/')) {
     return respond(res, 200, JSON.stringify({ ok: true, jwk: getPublicTicketKeyJwk() }), json);
   }
   if (pathname === '/api/auth/mp-ticket') {
-    if (method === 'OPTIONS') return respond(res, 204, '');
-    if (method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
+    if (req.method === 'OPTIONS') return respond(res, 204, '');
+    if (req.method !== 'POST') return respond(res, 405, JSON.stringify({ ok: false, error: 'method_not_allowed' }), json);
     return (async () => {
       try {
         const rawBody = await readBody(req, 16384);
