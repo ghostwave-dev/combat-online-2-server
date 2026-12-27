@@ -51248,6 +51248,15 @@ walkRoot(window.pc?.app?.root);
         btn.__co2LogoutWired = true;
         btn.button.on('click', function () {
           purgeAuthState();
+          try {
+            const u = new URL(window.location.href);
+            u.searchParams.delete('room');
+            u.searchParams.delete('id');
+            u.searchParams.delete('code');
+            u.searchParams.delete('group');
+            u.searchParams.set('role', 'guest');
+            history.replaceState(null, '', u.toString());
+          } catch (_) {}
         });
         wired++;
       }
