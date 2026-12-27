@@ -48638,7 +48638,7 @@ window.COMMUNITY_ORIGIN = "";
         if (Array.isArray(this._queuedJoinPackets) && this._queuedJoinPackets.length) { const q = this._queuedJoinPackets.splice(0); for (const pkt of q) this.send(pkt); }
       };
       socket.onmessage = event => {
-        if (!this.closed) this.receive(JSON.parse(event.data));
+        if (!this.closed) { try { this.receive(JSON.parse(event.data)); } catch (e) { console.warn('[CO2][WS] receive error:', e); } }
       };
       socket.onclose = () => {
         try { window.__co2MpTicket = null; window.__co2MpTicketRequested = false; window.__co2MpTicketPromise = null; } catch (_) {}
@@ -48741,7 +48741,7 @@ window.COMMUNITY_ORIGIN = "";
         const game = this.listeners.get(E.ROOM_JOIN)?.context;
         const header = game?.PlayerListUI_temp?.find(item => item.name === 'Top_PlayerListUI');
         const menu = game?.Menu?.script?.mainMenu;
-        if (menu && header) installRoomAdmin(menu,header);
+        try { if (menu && header) installRoomAdmin(menu,header); } catch (e) { console.warn('[CO2][room-state] installRoomAdmin error:', e); }
         return;
       }
       if (packet.t === 'anti-cheat-warning') {
@@ -48869,7 +48869,7 @@ window.__co2EnsureMpTicket = async function () {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(token ? { token } : {})
+        body: JSON.stringify(token ? { token } : { guest: true })
       });
       const data = await resp.json().catch(() => null);
       if (data && data.ok && data.ticket) {
