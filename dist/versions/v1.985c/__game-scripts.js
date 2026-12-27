@@ -9328,6 +9328,20 @@ Region.prototype.RequestServers = function () {
   });
 };
 Region.prototype.TryGetRoomsLoaded = function (_argument916) {
+  /* __CO2_TRY_REFRESH_ROOMS__ */
+  try {
+    const origin = (typeof window !== "undefined" && window.COMMUNITY_ORIGIN) ? window.COMMUNITY_ORIGIN : "";
+    if (typeof fetch === "function") {
+      fetch(origin + "/api/rooms", { cache: "no-store" })
+        .then(r => r && r.ok ? r.json() : null)
+        .then(payload => {
+          const rooms = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.rooms) ? payload.rooms : []);
+          this.__co2ApiRooms = rooms;
+          if (typeof renderPublicRooms === "function") renderPublicRooms(this);
+        })
+        .catch(() => {});
+    }
+  } catch (_) {}
   this.rooms.length > 0 ? (this.MainMenu.MapListPrevioustBtn.button.active = false, this.MainMenu.MapListNextBtn.button.active = true, this.totalPages = 0, this.currentPageIndex = 0, this.MainMenu.CloseLoadingMapsMessage(), this.MainMenu.DisableAllGalleries(), setTimeout(function () {
     let _value1049 = 15;
     true === IsMobile && false === IsTablet && (_value1049 = 10);
@@ -9852,7 +9866,7 @@ GetServerRooms.prototype.onConnection = function (_argument965) {
         var list = Array.isArray(rooms) ? rooms.map(function (rm) {
           return {
             _name: rm.name || (rm.mapName ? ("|" + rm.mapName + "|FFA|0|" + (rm.code || rm.id || "")) : ""),
-            _userCount: Number(rm.players ?? rm.userCount ?? 0),
+            _userCount: Number(rm.count ?? rm.players ?? rm.userCount ?? 0),
             _maxUsers: Number(rm.maxPlayers ?? rm.capacity ?? 8),
             servercountry: self.servercountry,
             roomId: rm.id,
@@ -49148,7 +49162,7 @@ window.SFS2X = {
   function renderPublicRooms(region) {
     if (!region) return;
     window.__co2ActiveRegion = region;
-    if (!region.publicRoomDirectoryActive || region.AutoQuickPlay ||
+    if (region.AutoQuickPlay ||
         region.MainMenu.currenGalleryMode !== 'Servers') return;
     const passFilter = String(window.__co2RoomPassFilter || 'ALL').toUpperCase();
     const apiRooms = Array.isArray(region.__co2ApiRooms) ? region.__co2ApiRooms : [];
