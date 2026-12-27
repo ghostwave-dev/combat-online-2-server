@@ -1251,7 +1251,16 @@ if (pathname.startsWith('/content/_PHP/')) {
         const rawBody = await readBody(req, 16384);
         let parsed = {};
         try { parsed = JSON.parse(rawBody || '{}'); } catch (_) {}
-        const token = typeof parsed.token === 'string' ? parsed.token.trim() : '';
+        let token = typeof parsed.token === 'string' ? parsed.token.trim() : '';
+        if (!token && req.headers && req.headers.cookie) {
+          const m = String(req.headers.cookie).match(/(?:^|;\s*)co2_auth_session=([^;]+)/);
+          if (m) {
+            try {
+              const c = JSON.parse(decodeURIComponent(m[1]));
+              if (c && typeof c.token === 'string') token = c.token.trim();
+            } catch (_) {}
+          }
+        }
         if (!token) return respond(res, 401, JSON.stringify({ ok: false, error: 'missing_token' }), json);
         const store = await loadAuthStore();
         const sess = store.sessions && store.sessions[token];
