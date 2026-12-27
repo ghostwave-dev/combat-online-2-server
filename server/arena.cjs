@@ -358,7 +358,7 @@ class Room {
   }
 
   damage(peer, hit, now, self = false) {
-    const target = self ? peer : this.members.get(hit.targetid);
+    const target = self ? peer : (this.members.get(hit.targetid) || [...this.members.values()].find(m => String(m?.user?.id) === String(hit.targetid)));
     const from = peer.user.vars;
     if (from.Health <= 0 && peer.reviveAt && now < peer.reviveAt - 2000) {
       this.reportViolation(peer, 'godmode', now);
@@ -372,8 +372,7 @@ class Room {
       if (!Number.isInteger(hit.damage) || hit.damage <= 0) return;
       amount = hit.damage;
     } else {
-      if (!label(hit.weaponname) || !Object.hasOwn(rules, hit.weaponname) || from.Health <= 100 ||
-          !from.Position || !to.Position) return;
+      if (!label(hit.weaponname) || !Object.hasOwn(rules, hit.weaponname) || !from.Position || !to.Position) return;
       const rule = rules[hit.weaponname];
       const delayed = rule.type === 'rpg' || rule.type === 'grenade';
       if (!delayed && from.CurrentWeapon !== hit.weaponname) return;
@@ -399,7 +398,7 @@ class Room {
     if (this.map.mode !== TEAM && Health <= 100) Health = 0;
     if (Health) return this.change(target, {Health});
     if (self && target.lastHit && now - target.lastHit.at <= 55000 && to.Health <= 100) {
-      const attacker = this.members.get(target.lastHit.id);
+      const attacker = this.members.get(target.lastHit.id) || [...this.members.values()].find(m => String(m?.user?.id) === String(target.lastHit.id));
       if (attacker && attacker.user.vars.TeamName !== 'Spectator' && attacker.user.vars.TeamName !== to.TeamName) {
         return this.eliminate(target, attacker, target.lastHit.item, now);
       }
