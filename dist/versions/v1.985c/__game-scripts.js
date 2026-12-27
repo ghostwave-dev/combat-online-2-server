@@ -4725,7 +4725,7 @@ MainMenu.prototype.LoadingMapsMessage = function (_argument355, _argument356) {
   this.RoomStatusText.enabled = true;
   this.RoomStatusText.element.text = _argument355;
   this.LoadingIconRooms.enabled = _argument356;
-  "NO ROOMS AVAILABLE IN THIS REGION" === _argument355 || "THE ROOM YOU ARE LOOKING FOR WAS NOT FOUND" === _argument355 ? (this.RoomStatusText.setLocalPosition(0, 35, 0), this.RoomListServersBtn.enabled = true, this.RoomListReloadMapsBtn.enabled = true) : (this.RoomStatusText.setLocalPosition(0, 10, 0), this.RoomListServersBtn.enabled = false, this.RoomListReloadMapsBtn.enabled = false);
+  if ("NO ROOMS AVAILABLE IN THIS REGION" === _argument355 || "THE ROOM YOU ARE LOOKING FOR WAS NOT FOUND" === _argument355) { this.RoomStatusText.setLocalPosition(0, 35, 0); this.RoomListServersBtn.enabled = true; this.RoomListReloadMapsBtn.enabled = true; try { const _u = new URL(window.location.href); if (_u.searchParams.has("room") || _u.searchParams.has("id") || _u.searchParams.has("code")) { _u.searchParams.delete("room"); _u.searchParams.delete("id"); _u.searchParams.delete("code"); history.replaceState(null, "", _u.toString()); } } catch (_) {} } else { this.RoomStatusText.setLocalPosition(0, 10, 0); this.RoomListServersBtn.enabled = false; this.RoomListReloadMapsBtn.enabled = false; }
 };
 MainMenu.prototype.CloseLoadingMapsMessage = function () {
   this.RoomStatusText.enabled = false;
