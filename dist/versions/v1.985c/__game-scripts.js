@@ -48732,7 +48732,19 @@ window.COMMUNITY_ORIGIN = "";
       ping();
     }
     send(packet) {
-      if (packet.t === 'logout') return this.disconnect();
+  if (packet.t === 'logout') return this.disconnect();
+  if (packet && packet.t === 'hello' && !packet.authTicket && typeof window !== 'undefined' && window.__co2MpTicketPromise && typeof this.socket?.send === 'function') {
+    const self = this;
+    Promise.resolve(window.__co2MpTicketPromise).then((ticket) => {
+      const t = ticket || window.__co2MpTicket || '';
+      const pkt = t ? Object.assign({}, packet, { authTicket: t }) : packet;
+      try { if (window.__co2MpTicket === t) { window.__co2MpTicket = null; window.__co2MpTicketRequested = false; } } catch (_) {}
+      self.send(pkt);
+    }).catch(() => {
+      self.send(packet);
+    });
+    return;
+  }
       if (packet.t === 'create') this.pendingRoomCreation = true;
       else if (packet.t === 'join' || packet.t === 'quick') this.pendingRoomCreation = false;
       // Las salas antiguas confirman la baja sin devolver las coordenadas del golpe.
@@ -48967,7 +48979,7 @@ window.__co2EnsureMpTicket = async function () {
 
 window.SFS2X = {
     ...native, SmartFox: Connection,
-    LoginRequest: class { constructor(account) { this.t = 'hello'; this.name = readName(account); const t = (typeof window !== 'undefined' && (window.__co2MpTicket || (account && account.authTicket))) || ''; if (t) { this.authTicket = t; try { if (window.__co2MpTicket === t) { window.__co2MpTicket = null; window.__co2MpTicketRequested = false; } } catch (_) {} } } },
+    LoginRequest: class { constructor(account) { this.t = 'hello'; this.name = readName(account); const t = (typeof window !== 'undefined' && (window.__co2MpTicket || (account && account.authTicket))) || ''; if (t) { this.authTicket = t; } } },
     LogoutRequest: class { constructor() { this.t = 'logout'; } },
     JoinRoomRequest: class {
       constructor(room, pass) { this.t = 'join'; this.id = room.id; this.pass = pass || ''; }
