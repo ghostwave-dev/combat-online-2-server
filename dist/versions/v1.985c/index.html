@@ -5,12 +5,32 @@
     <meta charset='utf-8'>
     <link rel="stylesheet" type="text/css" href="styles.css">
     <link rel="stylesheet" type="text/css" href="community.css">
+        <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <style></style>
     <title>Combat Online 2 · Community (v1.985)</title>
     <script src="playcanvas-stable.min.js"></script>
     <script src="__settings__.js"></script>
+<script>
+(function () {
+  if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return;
+  function enterFs() {
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement && req) {
+      try { var r = req.call(el); if (r && r.catch) r.catch(function(){}); } catch (_) {}
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(function(){});
+    }
+  }
+  document.addEventListener('touchend', enterFs, { once: true, passive: true });
+  document.addEventListener('click', enterFs, { once: true });
+})();
+</script>
 </head>
 <body>
     <script src="local-audio.js"></script>
