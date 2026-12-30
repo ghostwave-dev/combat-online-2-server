@@ -1305,6 +1305,13 @@ if (pathname.startsWith('/content/_PHP/')) {
   }
   if (pathname === '/api/rooms') return respond(res, 200, JSON.stringify(arena.list()), json);
   if (pathname === '/api/status') return respond(res, 200, JSON.stringify(arena.status()), json);
+  if (pathname === '/api/server-config') {
+    let cfg = { serverUrl: 'https://combat-online-2-server-q5no.onrender.com/' };
+    try { cfg = JSON.parse(fs.readFileSync(path.join(root, 'public', 'server-config.json'), 'utf8')); } catch (_) {}
+    if (process.env.PUBLIC_SERVER_URL) cfg.serverUrl = process.env.PUBLIC_SERVER_URL;
+    res.setHeader('Cache-Control', 'no-store');
+    return respond(res, 200, JSON.stringify(cfg), json);
+  }
   if (pathname === '/') {
     return res.writeHead(302, {Location:version + url.search, 'Cache-Control':'no-store'}).end();
   }
