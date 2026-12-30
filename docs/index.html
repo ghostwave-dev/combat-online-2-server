@@ -1,22 +1,20 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta http-equiv="refresh" content="0; url=https://combat-online-2-server-q5no.onrender.com/">
-<script>
-(function () {
-  var fallback = "https://combat-online-2-server-q5no.onrender.com/";
-  fetch("./server-config.json?t=" + Date.now(), { cache: "no-store" })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (cfg) {
-      var target = (cfg && cfg.serverUrl) ? cfg.serverUrl : fallback;
-      window.location.replace(target.replace(/\/?$/, "/"));
-    })
-    .catch(function () {
-      window.location.replace(fallback);
-    });
-})();
-</script>
+  <meta charset="utf-8">
+  <meta http-equiv="refresh" content="0; url=https://combat-online-2-server-q5no.onrender.com/">
+  <script>
+    (function () {
+      var fallback = "https://combat-online-2-server-q5no.onrender.com/";
+      fetch("./server-config.json?t=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (cfg) {
+          var target = (cfg && cfg.serverUrl) ? cfg.serverUrl : fallback;
+          window.location.replace(target.replace(/\/?$/, "/"));
+        })
+        .catch(function () { window.location.replace(fallback); });
+    })();
+  </script>
 </head>
 <body></body>
 </html>
